@@ -306,10 +306,7 @@ def tx_annual_points_to_dataframe(da: xr.DataArray, periods: list) -> pd.DataFra
 
 
 def tx_save_netcdf_compressed(ds: xr.Dataset, out_path: Path):
-    encoding = {
-        var: {"zlib": True, "complevel": 4}
-        for var in ds.data_vars
-    }
+    encoding = {var: {"zlib": True, "complevel": 4} for var in ds.data_vars}
     ds.to_netcdf(out_path, encoding=encoding)
 
 

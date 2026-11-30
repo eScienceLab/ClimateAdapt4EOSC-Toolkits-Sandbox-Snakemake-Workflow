@@ -119,9 +119,7 @@ def main():
 
     # Check for precipitation in final columns
     tp_cols = [
-        c
-        for c in df.columns
-        if "precip" in c.lower() or c.lower() in ["tp", "pr"]
+        c for c in df.columns if "precip" in c.lower() or c.lower() in ["tp", "pr"]
     ]
 
     if tp_cols:

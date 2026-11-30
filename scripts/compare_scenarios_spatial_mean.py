@@ -27,8 +27,7 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
 
     dfs = {
-        scenario: pd.read_csv(csv_path)
-        for scenario, csv_path in in_csv_paths.items()
+        scenario: pd.read_csv(csv_path) for scenario, csv_path in in_csv_paths.items()
     }
 
     for scenario, df in dfs.items():
@@ -46,7 +45,9 @@ def main():
 
     print("Selected scenarios:", list(dfs.keys()))
     for scenario, df in dfs.items():
-        print(f"{scenario} years: {df['year'].min()} -> {df['year'].max()} | count: {len(df)}")
+        print(
+            f"{scenario} years: {df['year'].min()} -> {df['year'].max()} | count: {len(df)}"
+        )
 
     print("Common variables:", vars_cols)
 
@@ -118,8 +119,7 @@ def main():
         )
 
         safe = "".join(
-            ch if ch.isalnum() or ch in ("_", "-", ".") else "_"
-            for ch in col
+            ch if ch.isalnum() or ch in ("_", "-", ".") else "_" for ch in col
         )
 
         variable_frames = []

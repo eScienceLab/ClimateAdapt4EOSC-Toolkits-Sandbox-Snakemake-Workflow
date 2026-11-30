@@ -114,9 +114,7 @@ def convert_precip_flux_to_mm_per_timestep(
         )
 
     if temporal != "daily_mean":
-        raise ValueError(
-            f"Expected daily_mean data, got {temporal!r}."
-        )
+        raise ValueError(f"Expected daily_mean data, got {temporal!r}.")
 
     if da.sizes.get("time", 0) == 0:
         raise ValueError("Precipitation data has no timestamps.")
@@ -148,7 +146,9 @@ def annual_aggregate_all_vars_to_file(
             annual.attrs["units"] = "mm/year"
 
             if "long_name" in annual.attrs:
-                annual.attrs["long_name"] = f"{annual.attrs['long_name']} (annual total)"
+                annual.attrs["long_name"] = (
+                    f"{annual.attrs['long_name']} (annual total)"
+                )
             else:
                 annual.attrs["long_name"] = "Annual total precipitation"
         else:
