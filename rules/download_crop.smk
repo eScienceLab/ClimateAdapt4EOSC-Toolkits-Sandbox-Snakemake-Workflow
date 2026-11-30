@@ -5,7 +5,7 @@ rule download_crop:
         work_dir = lambda wc: config["scenarios"][wc.scenario]["work_dir"]
     script:
         "../scripts/download_and_crop.py"
-
+ 
 rule merge_cropped_to_final:
     input:
         cropped_nc = "{out_dir}/{scenario}/{variable}_{year_start}_{year_end}_CROPPED.nc"
@@ -15,7 +15,7 @@ rule merge_cropped_to_final:
         variable = "((?!annual_)[a-z0-9_]+)"  # Prevents matching annual prefixed names
     script:
         "../scripts/merge_cropped_files.py"
-
+ 
 rule annual_aggregate:
     input:
         nc_file = "{out_dir}/{scenario}/{variable}-{year_start}-{year_end}.nc"
@@ -28,7 +28,7 @@ rule annual_aggregate:
         year_end = "\\d{4}"  # Prevents year_end from eating scenario suffixes like _rcp_4.5
     script:
         "../scripts/annual_aggregate.py"
-
+ 
 rule merge_historical_and_scenarios:
     input:
         annual_nc = "output_cropped_{scenario}/{scenario}/annual_{agg_type}_{variable}-{year_start}-{year_end}.nc"
@@ -44,3 +44,16 @@ rule merge_historical_and_scenarios:
         hist_dir = "output_cropped"
     script:
         "../scripts/merge_historical_and_scenarios.py"
+ 
+rule annual_spatial_mean:
+    input:
+        lambda wc: [
+            f"output_final_merged/{wc.scenario}/annual_{'sum' if var == 'mean_precipitation_flux' else 'mean'}_{var}-{config['start_year']}-{config['end_year']}_{wc.scenario}.nc"
+            for var in config["cds_variables"]
+        ]
+    output:
+        csv="output_final_merged/{scenario}/annual_timeseries_spatial_mean.csv",
+        txt="output_final_merged/{scenario}/annual_timeseries_spatial_mean.txt",
+        nc="output_final_merged/{scenario}/annual_timeseries_spatial_mean.nc",
+    script:
+        "../scripts/annual_spatial_mean.py"
