@@ -19,12 +19,25 @@ def get_all_outputs(wildcards):
     outputs = []
     start_year = config["start_year"]
     end_year = config["end_year"]
+    period_start = (
+        config.get("hist_start_year", start_year)
+        if config.get("include_historical", False)
+        else start_year
+    )
+    period_end = (
+        config.get("hist_end_year", end_year)
+        if config.get("include_historical", False)
+        else end_year
+    )
 
     for scenario in config["selected_scenarios"]:
         for var in config["cds_variables"]:
             agg_type = "sum" if var == "mean_precipitation_flux" else "mean"
             outputs.append(
                 f"output_final_merged/{scenario}/annual_{agg_type}_{var}-{start_year}-{end_year}_{scenario}.nc"
+            )
+            outputs.append(
+                f"output_cropped_{scenario}/annual_{agg_type}_{var}-{period_start}-{period_end}_{scenario}.nc"
             )
 
         outputs.extend([

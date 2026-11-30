@@ -1,3 +1,15 @@
+PERIOD_START = (
+    config.get("hist_start_year", config["start_year"])
+    if config.get("include_historical", False)
+    else config["start_year"]
+)
+PERIOD_END = (
+    config.get("hist_end_year", config["end_year"])
+    if config.get("include_historical", False)
+    else config["end_year"]
+)
+TEMPORAL = config.get("temporal", "daily_mean")
+
 rule download_crop:
     output:
         out_nc = "{out_dir}/{scenario}/{variable}_{year_start}_{year_end}_CROPPED.nc"
@@ -80,3 +92,20 @@ rule compare_annual_spatial_mean_scenarios:
         root_dir="output_final_merged"
     script:
         "../scripts/compare_scenarios_spatial_mean.py"
+
+rule annual_aggregate_cropped:
+    input:
+        nc_files=lambda wc: [
+            f"output_cropped_{wc.scenario}/{wc.scenario}/{var}-{PERIOD_START}-{PERIOD_END}.nc"
+            for var in config["cds_variables"]
+        ],
+    output:
+        agg_files=[
+            f"output_cropped_{{scenario}}/annual_{'sum' if var == 'mean_precipitation_flux' else 'mean'}_{var}-{PERIOD_START}-{PERIOD_END}_{{scenario}}.nc"
+            for var in config["cds_variables"]
+        ],
+    params:
+        precip_file=lambda wc: f"mean_precipitation_flux-{PERIOD_START}-{PERIOD_END}.nc",
+        temporal=TEMPORAL,
+    script:
+        "../scripts/annual_aggregate_cropped.py"
