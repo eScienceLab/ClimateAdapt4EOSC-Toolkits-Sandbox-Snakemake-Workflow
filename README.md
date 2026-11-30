@@ -67,3 +67,11 @@ snakemake --cores <number_of_cores>
 ```bash
 snakemake -n --cores <number_of_cores>
 ```
+
+## Generate a workflow DAG (optional)
+
+Visualize the planned workflow graph as a PNG or SVG.
+
+```bash
+snakemake --dag | dot -Tsvg > dag.svg
+```
