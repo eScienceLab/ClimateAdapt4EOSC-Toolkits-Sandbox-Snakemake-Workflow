@@ -10,6 +10,29 @@ end_year: 2007
 step: 5
 download_months: ["01", "02"] #, "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
 
+# Optional historical period settings (for later cells that include historical runs e.g. cell 9 onwards)
+# Keep false if you do not have historical cropped files generated yet (or if require_all_periods is true and they are missing).
+include_historical: false
+hist_start_year: 1971
+hist_end_year: 2005
+
+# Optional scenario plot colours (used by scenario comparison plots cell 9 )
+scenario_colours:
+  rcp_4.5: "blue"
+  rcp_8.5: "red"
+
+# Extreme indices period settings (used by Cell 10+ for temperature & precipitation indices)
+# When true, the pipeline fails if any configured historical or future period file is missing;
+# when false, missing periods are logged and skipped.
+require_all_periods: true
+
+# Future time slices evaluated when computing climate indices (e.g. P1, P2).
+# Each entry defines a period label and inclusive start/end years.
+future_periods:
+  - period: "P1"
+    start: 2005
+    end: 2007
+
 # Dataset parameters
 dataset: "projections-cordex-domains-single-levels"
 domain: "europe"
