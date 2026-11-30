@@ -45,6 +45,21 @@ def get_all_outputs(wildcards):
             f"output_final_merged/{scenario}/annual_timeseries_spatial_mean.txt",
             f"output_final_merged/{scenario}/annual_timeseries_spatial_mean.nc",
             f"output_final_merged/{scenario}/timeseries_plots/all_variables_timeseries.txt",
+            f"output_final_merged/{scenario}/tx_indices/annual_temp_indices_spatial_mean.csv",
+            f"output_final_merged/{scenario}/tx_indices/annual_temp_indices_spatial_mean.txt",
+            f"output_final_merged/{scenario}/tx_indices/SU_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/tx_indices/SU_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/tx_indices/HD_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/tx_indices/HD_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/tx_indices/TR_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/tx_indices/TR_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/tx_indices/SU_annual_by_point.csv",
+            f"output_final_merged/{scenario}/tx_indices/SU_annual_by_point.txt",
+            f"output_final_merged/{scenario}/tx_indices/HD_annual_by_point.csv",
+            f"output_final_merged/{scenario}/tx_indices/HD_annual_by_point.txt",
+            f"output_final_merged/{scenario}/tx_indices/TR_annual_by_point.csv",
+            f"output_final_merged/{scenario}/tx_indices/TR_annual_by_point.txt",
+            f"output_final_merged/{scenario}/tx_indices/annual_temp_indices_by_gridpoint.nc",
         ])
 
     if config.get("selected_scenarios"):

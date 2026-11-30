@@ -1,3 +1,5 @@
+from pathlib import Path
+
 PERIOD_START = (
     config.get("hist_start_year", config["start_year"])
     if config.get("include_historical", False)
@@ -9,6 +11,46 @@ PERIOD_END = (
     else config["end_year"]
 )
 TEMPORAL = config.get("temporal", "daily_mean")
+
+INCLUDE_HISTORICAL = bool(config.get("include_historical", False))
+HIST_START_YEAR = int(config.get("hist_start_year", config["start_year"]))
+HIST_END_YEAR = int(config.get("hist_end_year", config["end_year"]))
+REQUIRE_ALL_PERIODS = bool(config.get("require_all_periods", True))
+FUTURE_PERIODS = config.get(
+    "future_periods",
+    [{"period": "P1", "start": config["start_year"], "end": config["end_year"]}],
+)
+SCENARIO_DIRS = {
+    scen: config.get("scenarios", {}).get(scen, {}).get("out_dir", f"output_cropped_{scen}")
+    for scen in config["selected_scenarios"]
+}
+
+
+def _tx_indices_inputs_for_scenario(scenario: str) -> list:
+    paths = []
+    scen_dir = SCENARIO_DIRS.get(scenario, f"output_cropped_{scenario}")
+    scen_suffix = scenario.replace(".", "")
+
+    if INCLUDE_HISTORICAL:
+        paths.append(
+            f"output_cropped/maximum_2m_temperature_in_the_last_24_hours-{HIST_START_YEAR}-{HIST_END_YEAR}.nc"
+        )
+        paths.append(
+            f"output_cropped/minimum_2m_temperature_in_the_last_24_hours-{HIST_START_YEAR}-{HIST_END_YEAR}.nc"
+        )
+
+    for future in FUTURE_PERIODS:
+        f_start = future["start"]
+        f_end = future["end"]
+        nested_tx = Path(scen_dir) / scenario / f"maximum_2m_temperature_in_the_last_24_hours-{f_start}-{f_end}.nc"
+        nested_tn = Path(scen_dir) / scenario / f"minimum_2m_temperature_in_the_last_24_hours-{f_start}-{f_end}.nc"
+        flat_tx = Path(scen_dir) / f"maximum_2m_temperature_in_the_last_24_hours-{f_start}-{f_end}_{scen_suffix}.nc"
+        flat_tn = Path(scen_dir) / f"minimum_2m_temperature_in_the_last_24_hours-{f_start}-{f_end}_{scen_suffix}.nc"
+
+        paths.append(str(nested_tx) if nested_tx.exists() else str(flat_tx))
+        paths.append(str(nested_tn) if nested_tn.exists() else str(flat_tn))
+
+    return paths
 
 rule download_crop:
     output:
@@ -109,3 +151,35 @@ rule annual_aggregate_cropped:
         temporal=TEMPORAL,
     script:
         "../scripts/annual_aggregate_cropped.py"
+
+rule calc_tx_indices:
+    input:
+        nc_files=lambda wc: _tx_indices_inputs_for_scenario(wc.scenario),
+    output:
+        combined_csv="output_final_merged/{scenario}/tx_indices/annual_temp_indices_spatial_mean.csv",
+        combined_txt="output_final_merged/{scenario}/tx_indices/annual_temp_indices_spatial_mean.txt",
+        su_csv="output_final_merged/{scenario}/tx_indices/SU_annual_spatial_mean.csv",
+        su_txt="output_final_merged/{scenario}/tx_indices/SU_annual_spatial_mean.txt",
+        hd_csv="output_final_merged/{scenario}/tx_indices/HD_annual_spatial_mean.csv",
+        hd_txt="output_final_merged/{scenario}/tx_indices/HD_annual_spatial_mean.txt",
+        tr_csv="output_final_merged/{scenario}/tx_indices/TR_annual_spatial_mean.csv",
+        tr_txt="output_final_merged/{scenario}/tx_indices/TR_annual_spatial_mean.txt",
+        su_pts_csv="output_final_merged/{scenario}/tx_indices/SU_annual_by_point.csv",
+        su_pts_txt="output_final_merged/{scenario}/tx_indices/SU_annual_by_point.txt",
+        hd_pts_csv="output_final_merged/{scenario}/tx_indices/HD_annual_by_point.csv",
+        hd_pts_txt="output_final_merged/{scenario}/tx_indices/HD_annual_by_point.txt",
+        tr_pts_csv="output_final_merged/{scenario}/tx_indices/TR_annual_by_point.csv",
+        tr_pts_txt="output_final_merged/{scenario}/tx_indices/TR_annual_by_point.txt",
+        nc="output_final_merged/{scenario}/tx_indices/annual_temp_indices_by_gridpoint.nc",
+    params:
+        selected_scenarios=lambda wc: [wc.scenario],
+        include_historical=INCLUDE_HISTORICAL,
+        hist_start_year=HIST_START_YEAR,
+        hist_end_year=HIST_END_YEAR,
+        future_periods=FUTURE_PERIODS,
+        require_all_periods=REQUIRE_ALL_PERIODS,
+        hist_dir="output_cropped",
+        scenario_dirs=SCENARIO_DIRS,
+        out_root="output_final_merged",
+    script:
+        "../scripts/calc_tx_indices.py"
