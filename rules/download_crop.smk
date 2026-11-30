@@ -57,3 +57,26 @@ rule annual_spatial_mean:
         nc="output_final_merged/{scenario}/annual_timeseries_spatial_mean.nc",
     script:
         "../scripts/annual_spatial_mean.py"
+
+rule plot_annual_spatial_mean:
+    input:
+        csv="output_final_merged/{scenario}/annual_timeseries_spatial_mean.csv"
+    output:
+        all_txt="output_final_merged/{scenario}/timeseries_plots/all_variables_timeseries.txt"
+    params:
+        plot_kind=lambda wc: config.get("plot_kind", "bar")
+    script:
+        "../scripts/plot_annual_spatial_mean.py"
+
+rule compare_annual_spatial_mean_scenarios:
+    input:
+        csvs=expand(
+            "output_final_merged/{scenario}/annual_timeseries_spatial_mean.csv",
+            scenario=config["selected_scenarios"],
+        )
+    output:
+        all_txt="output_final_merged/timeseries_plots_selected_scenarios_bars/all_variables_timeseries_selected_scenarios.txt"
+    params:
+        root_dir="output_final_merged"
+    script:
+        "../scripts/compare_scenarios_spatial_mean.py"

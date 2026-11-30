@@ -19,21 +19,26 @@ def get_all_outputs(wildcards):
     outputs = []
     start_year = config["start_year"]
     end_year = config["end_year"]
- 
+
     for scenario in config["selected_scenarios"]:
         for var in config["cds_variables"]:
             agg_type = "sum" if var == "mean_precipitation_flux" else "mean"
             outputs.append(
                 f"output_final_merged/{scenario}/annual_{agg_type}_{var}-{start_year}-{end_year}_{scenario}.nc"
             )
- 
-        # Include annual spatial-mean outputs for each scenario
+
         outputs.extend([
             f"output_final_merged/{scenario}/annual_timeseries_spatial_mean.csv",
             f"output_final_merged/{scenario}/annual_timeseries_spatial_mean.txt",
             f"output_final_merged/{scenario}/annual_timeseries_spatial_mean.nc",
+            f"output_final_merged/{scenario}/timeseries_plots/all_variables_timeseries.txt",
         ])
- 
+
+    if config.get("selected_scenarios"):
+        outputs.append(
+            "output_final_merged/timeseries_plots_selected_scenarios_bars/all_variables_timeseries_selected_scenarios.txt"
+        )
+
     return outputs
  
 rule all:
