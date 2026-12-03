@@ -204,3 +204,28 @@ rule compare_temp_indices_scenarios:
         tr_txt="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/TR_two_scenarios.txt",
     script:
         "../scripts/compare_temp_indices_scenarios.py"
+
+rule calc_precip_indices:
+    input:
+        lambda wc: [
+            f"output_cropped_{wc.scenario}/{wc.scenario}/mean_precipitation_flux_{p['start']}_{p['end']}_CROPPED.nc"
+            for p in config.get("future_periods", [])
+        ]
+    output:
+        combined_csv="output_final_merged/{scenario}/precip_indices/annual_precip_indices_spatial_mean.csv",
+        combined_txt="output_final_merged/{scenario}/precip_indices/annual_precip_indices_spatial_mean.txt",
+        rx5day_csv="output_final_merged/{scenario}/precip_indices/Rx5day_annual_spatial_mean.csv",
+        rx5day_txt="output_final_merged/{scenario}/precip_indices/Rx5day_annual_spatial_mean.txt",
+        r20mm_csv="output_final_merged/{scenario}/precip_indices/R20mm_annual_spatial_mean.csv",
+        r20mm_txt="output_final_merged/{scenario}/precip_indices/R20mm_annual_spatial_mean.txt",
+        cdd_csv="output_final_merged/{scenario}/precip_indices/CDD_annual_spatial_mean.csv",
+        cdd_txt="output_final_merged/{scenario}/precip_indices/CDD_annual_spatial_mean.txt",
+        rx5day_pts_csv="output_final_merged/{scenario}/precip_indices/Rx5day_annual_by_point.csv",
+        rx5day_pts_txt="output_final_merged/{scenario}/precip_indices/Rx5day_annual_by_point.txt",
+        r20mm_pts_csv="output_final_merged/{scenario}/precip_indices/R20mm_annual_by_point.csv",
+        r20mm_pts_txt="output_final_merged/{scenario}/precip_indices/R20mm_annual_by_point.txt",
+        cdd_pts_csv="output_final_merged/{scenario}/precip_indices/CDD_annual_by_point.csv",
+        cdd_pts_txt="output_final_merged/{scenario}/precip_indices/CDD_annual_by_point.txt",
+        annual_nc="output_final_merged/{scenario}/precip_indices/annual_precip_indices_by_gridpoint.nc",
+    script:
+        "../scripts/calc_precip_indices.py"

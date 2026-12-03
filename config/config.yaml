@@ -17,6 +17,12 @@ temp_indices:
   - HD
   - TR
 
+# Precipitation threshold (mm/day) for R20mm: annual count of days with daily precipitation >= 20.0 mm
+r20_threshold: 20.0
+
+# Precipitation threshold (mm/day) for CDD (Consecutive Dry Days): days with daily precipitation < 1.0 mm
+dry_threshold: 1.0
+
 # Bounding box (lat/lon)
 lat_min: 37.92
 lat_max: 38.05

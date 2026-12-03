@@ -60,6 +60,21 @@ def get_all_outputs(wildcards):
             f"output_final_merged/{scenario}/tx_indices/TR_annual_by_point.csv",
             f"output_final_merged/{scenario}/tx_indices/TR_annual_by_point.txt",
             f"output_final_merged/{scenario}/tx_indices/annual_temp_indices_by_gridpoint.nc",
+            f"output_final_merged/{scenario}/precip_indices/annual_precip_indices_spatial_mean.csv",
+            f"output_final_merged/{scenario}/precip_indices/annual_precip_indices_spatial_mean.txt",
+            f"output_final_merged/{scenario}/precip_indices/Rx5day_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/precip_indices/Rx5day_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/precip_indices/R20mm_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/precip_indices/R20mm_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/precip_indices/CDD_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/precip_indices/CDD_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/precip_indices/Rx5day_annual_by_point.csv",
+            f"output_final_merged/{scenario}/precip_indices/Rx5day_annual_by_point.txt",
+            f"output_final_merged/{scenario}/precip_indices/R20mm_annual_by_point.csv",
+            f"output_final_merged/{scenario}/precip_indices/R20mm_annual_by_point.txt",
+            f"output_final_merged/{scenario}/precip_indices/CDD_annual_by_point.csv",
+            f"output_final_merged/{scenario}/precip_indices/CDD_annual_by_point.txt",
+            f"output_final_merged/{scenario}/precip_indices/annual_precip_indices_by_gridpoint.nc",
         ])
 
     if config.get("selected_scenarios"):
