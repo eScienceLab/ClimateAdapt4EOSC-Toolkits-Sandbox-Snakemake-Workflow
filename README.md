@@ -68,6 +68,14 @@ snakemake --cores <number_of_cores>
 snakemake -n --cores <number_of_cores>
 ```
 
+3. **Running an Individual Rule**
+
+   To test or re-run a single rule without executing the entire workflow (for example, after updating a script or `config/config.yaml`), use `--forcerun` with the rule name:
+
+   ```bash
+   snakemake -c1 --configfile config/config.yaml --forcerun <rule-name>
+   ```
+
 ## Generate a workflow DAG (optional)
 
 Visualize the planned workflow graph as a PNG or SVG.
