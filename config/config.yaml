@@ -1,3 +1,10 @@
+# Temperature indices filenames and thresholds (°C)
+tx_filename: "maximum_2m_temperature_in_the_last_24_hours"
+tn_filename: "minimum_2m_temperature_in_the_last_24_hours"
+su_threshold: 25.0  # Summer days: TX > 25°C
+hd_threshold: 35.0  # Hot days: TX > 35°C
+tr_threshold: 20.0  # Tropical nights: TN > 20°C
+
 # Bounding box (lat/lon)
 lat_min: 37.92
 lat_max: 38.05
