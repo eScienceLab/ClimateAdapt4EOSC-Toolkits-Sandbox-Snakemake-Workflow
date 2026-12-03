@@ -94,6 +94,18 @@ def get_all_outputs(wildcards):
             "output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/TR_two_scenarios.txt",
         ])
 
+        precip_bar_dir = "output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars"
+        outputs.extend([
+            f"{precip_bar_dir}/precip_indices_two_scenarios_all.csv",
+            f"{precip_bar_dir}/precip_indices_two_scenarios_all.txt",
+            f"{precip_bar_dir}/Rx5day_two_scenarios.png",
+            f"{precip_bar_dir}/R20mm_two_scenarios.png",
+            f"{precip_bar_dir}/CDD_two_scenarios.png",
+            f"{precip_bar_dir}/Rx5day_two_scenarios.txt",
+            f"{precip_bar_dir}/R20mm_two_scenarios.txt",
+            f"{precip_bar_dir}/CDD_two_scenarios.txt",
+        ])
+
     return outputs
  
 rule all:

@@ -229,3 +229,19 @@ rule calc_precip_indices:
         annual_nc="output_final_merged/{scenario}/precip_indices/annual_precip_indices_by_gridpoint.nc",
     script:
         "../scripts/calc_precip_indices.py"
+
+rule compare_precip_indices_two_scenarios:
+    input:
+        csv_45="output_final_merged/rcp_4.5/precip_indices/annual_precip_indices_spatial_mean.csv",
+        csv_85="output_final_merged/rcp_8.5/precip_indices/annual_precip_indices_spatial_mean.csv",
+    output:
+        all_csv="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/precip_indices_two_scenarios_all.csv",
+        all_txt="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/precip_indices_two_scenarios_all.txt",
+        rx5day_png="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/Rx5day_two_scenarios.png",
+        r20mm_png="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/R20mm_two_scenarios.png",
+        cdd_png="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/CDD_two_scenarios.png",
+        rx5day_txt="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/Rx5day_two_scenarios.txt",
+        r20mm_txt="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/R20mm_two_scenarios.txt",
+        cdd_txt="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/CDD_two_scenarios.txt",
+    script:
+        "../scripts/compare_precip_indices_two_scenarios.py"
