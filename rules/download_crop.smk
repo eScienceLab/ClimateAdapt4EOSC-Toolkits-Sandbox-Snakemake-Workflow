@@ -183,3 +183,24 @@ rule calc_tx_indices:
         out_root="output_final_merged",
     script:
         "../scripts/calc_tx_indices.py"
+
+rule compare_temp_indices_scenarios:
+    input:
+        rcp45_csv="output_final_merged/rcp_4.5/tx_indices/annual_temp_indices_spatial_mean.csv",
+        rcp85_csv="output_final_merged/rcp_8.5/tx_indices/annual_temp_indices_spatial_mean.csv",
+    params:
+        out_dir="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars",
+        scenarios=config.get("selected_scenarios", ["rcp_4.5", "rcp_8.5"]),
+        colors=config.get("scenario_colors", {"rcp_4.5": "blue", "rcp_8.5": "red"}),
+        indices=config.get("temp_indices", ["SU", "HD", "TR"]),
+    output:
+        combined_csv="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_HD_TR_two_scenarios_all.csv",
+        combined_txt="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_HD_TR_two_scenarios_all.txt",
+        su_png="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_two_scenarios.png",
+        hd_png="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/HD_two_scenarios.png",
+        tr_png="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/TR_two_scenarios.png",
+        su_txt="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_two_scenarios.txt",
+        hd_txt="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/HD_two_scenarios.txt",
+        tr_txt="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/TR_two_scenarios.txt",
+    script:
+        "../scripts/compare_temp_indices_scenarios.py"

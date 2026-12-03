@@ -11,6 +11,12 @@ kelvin_to_c: 273.15
 # Regex matching annual NetCDF filenames to extract aggregation type (mean|sum), variable name, and start/end years
 annual_file_regex: "^annual_(mean|sum)_(.+)-(\\d{4})-(\\d{4})(?:_rcp_(?:45|85))?\\.nc$"
 
+# Temperature indices compared across scenarios
+temp_indices:
+  - SU
+  - HD
+  - TR
+
 # Bounding box (lat/lon)
 lat_min: 37.92
 lat_max: 38.05
@@ -21,7 +27,7 @@ lon_max: 23.75
 start_year: 2005
 end_year: 2007
 step: 5
-download_months: ["01", "02"] #, "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
+download_months: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
 
 # Optional historical period settings (for later cells that include historical runs e.g. cell 9 onwards)
 # Keep false if you do not have historical cropped files generated yet (or if require_all_periods is true and they are missing).
