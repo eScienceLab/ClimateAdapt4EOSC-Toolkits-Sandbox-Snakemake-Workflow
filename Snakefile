@@ -1,19 +1,20 @@
 import os
 from dotenv import load_dotenv
- 
+
 # Load secrets from the .env file
 load_dotenv()
- 
+
 # Load standard configuration file
 configfile: "config/config.yaml"
- 
+
 # Inject the secrets into the config so scripts can access them uniformly
 config["cds_url"] = os.getenv("CDSAPI_URL")
 config["cds_key"] = os.getenv("CDSAPI_KEY")
- 
+
 # Include modular rule files
 include: "rules/download_crop.smk"
- 
+
+
 # Define the top-level target rule
 def get_all_outputs(wildcards):
     outputs = []
@@ -75,7 +76,15 @@ def get_all_outputs(wildcards):
             f"output_final_merged/{scenario}/precip_indices/CDD_annual_by_point.csv",
             f"output_final_merged/{scenario}/precip_indices/CDD_annual_by_point.txt",
             f"output_final_merged/{scenario}/precip_indices/annual_precip_indices_by_gridpoint.nc",
-        ])
+            f"output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.csv",
+            f"output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.txt",
+            f"output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.nc",
+            f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_point.csv",
+            f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_point.txt",
+            f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_gridpoint.nc",
+            ])
 
     if config.get("selected_scenarios"):
         outputs.append(
@@ -107,7 +116,8 @@ def get_all_outputs(wildcards):
         ])
 
     return outputs
- 
+
+
 rule all:
     input:
         get_all_outputs

@@ -52,6 +52,32 @@ def _tx_indices_inputs_for_scenario(scenario: str) -> list:
 
     return paths
 
+def get_wsdi_inputs(wildcards):
+    scenario = wildcards.scenario
+    tx_prefix = config.get("tx_filename", "maximum_2m_temperature_in_the_last_24_hours")
+    scenario_cfg = config.get("scenarios", {}).get(scenario, {})
+    scenario_out_dir = scenario_cfg.get("out_dir", f"output_cropped_{scenario}")
+
+    inputs = []
+    if config.get("include_historical", False):
+        hist_dir = config.get("hist_dir", "output_cropped")
+        hist_start = int(config.get("hist_start_year", config["start_year"]))
+        hist_end = int(config.get("hist_end_year", config["end_year"]))
+        inputs.append(f"{hist_dir}/{tx_prefix}_{hist_start}_{hist_end}_CROPPED.nc")
+
+    future_periods = config.get(
+        "future_periods",
+        [{"period": "P1", "start": int(config["start_year"]), "end": int(config["end_year"])}],
+    )
+    for p in future_periods:
+        start = int(p["start"])
+        end = int(p["end"])
+        inputs.append(
+            f"{scenario_out_dir}/{scenario}/{tx_prefix}_{start}_{end}_CROPPED.nc"
+        )
+
+    return inputs
+
 rule download_crop:
     output:
         out_nc = "{out_dir}/{scenario}/{variable}_{year_start}_{year_end}_CROPPED.nc"
@@ -245,3 +271,18 @@ rule compare_precip_indices_two_scenarios:
         cdd_txt="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/CDD_two_scenarios.txt",
     script:
         "../scripts/compare_precip_indices_two_scenarios.py"
+
+rule calc_wsdi:
+    input:
+        get_wsdi_inputs
+    output:
+        tx90p_csv="output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.csv",
+        tx90p_txt="output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.txt",
+        tx90p_nc="output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.nc",
+        wsdi_mean_csv="output_final_merged/{scenario}/wsdi_indices/WSDI_annual_spatial_mean.csv",
+        wsdi_mean_txt="output_final_merged/{scenario}/wsdi_indices/WSDI_annual_spatial_mean.txt",
+        wsdi_point_csv="output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_point.csv",
+        wsdi_point_txt="output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_point.txt",
+        wsdi_grid_nc="output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_gridpoint.nc",
+    script:
+        "../scripts/calc_wsdi.py"

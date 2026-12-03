@@ -89,3 +89,20 @@ scenarios:
     experiment: "rcp_8_5"
     out_dir: "output_cropped_rcp_8.5"
     work_dir: "_tmp_download_rcp_8.5"
+
+# ============================================================
+# WSDI (Warm Spell Duration Index) parameters
+# ============================================================
+
+# Percentile threshold (0-100) of daily maximum temperature used to define warm days
+wsdi_percentile: 90
+
+# Window size (in days) for the centred moving average smoothing applied to the
+# daily TX percentile threshold across day-of-year (circular padding at year ends)
+wsdi_window: 5
+
+# Minimum number of consecutive days above the TX90p threshold required to count as a warm spell
+wsdi_min_run: 6
+
+# If true, exclude February 29 so all years follow a consistent 365-day calendar
+wsdi_drop_leap_day: true
