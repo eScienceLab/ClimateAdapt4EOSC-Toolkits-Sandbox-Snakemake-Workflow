@@ -1,8 +1,6 @@
 from pathlib import Path
 import xarray as xr
 
-KELVIN_TO_C = 273.15
-
 
 def open_ds(nc_path: Path) -> xr.Dataset:
     ds = xr.open_dataset(nc_path, decode_times=True)
@@ -30,8 +28,8 @@ def is_temperature_var(var_name: str, da: xr.DataArray) -> bool:
     return False
 
 
-def convert_temperature_k_to_c(da: xr.DataArray) -> xr.DataArray:
-    out = da - KELVIN_TO_C
+def convert_temperature_k_to_c(da: xr.DataArray, kelvin_to_c: float) -> xr.DataArray:
+    out = da - kelvin_to_c
     out.attrs = dict(da.attrs)
     out.attrs["units"] = "C"
     out.attrs["long_name"] = (
@@ -51,9 +49,12 @@ def convert_precip_flux_to_mm_per_timestep(da: xr.DataArray) -> xr.DataArray:
 
 
 def main():
+    cfg = snakemake.config
+
     input_path = Path(snakemake.input.nc_file)
     output_path = Path(snakemake.output.annual_nc)
     variable = snakemake.wildcards.variable
+    kelvin_to_c = float(cfg["kelvin_to_c"])
     is_precip = variable == "mean_precipitation_flux"
 
     print(f"Aggregating annually for {variable} from {input_path}...")
@@ -75,7 +76,7 @@ def main():
             if is_temperature_var(var_name, da2):
                 units = str(da2.attrs.get("units", "")).strip().lower()
                 if units in {"k", "kelvin"}:
-                    da2 = convert_temperature_k_to_c(da2)
+                    da2 = convert_temperature_k_to_c(da2, kelvin_to_c=kelvin_to_c)
             annual = da2.groupby("time.year").mean("time", skipna=True)
             annual.attrs = dict(da2.attrs)
 

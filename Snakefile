@@ -1,32 +1,74 @@
 import os
 from dotenv import load_dotenv
-
+ 
 # Load secrets from the .env file
 load_dotenv()
-
+ 
 # Load standard configuration file
 configfile: "config/config.yaml"
-
+ 
 # Inject the secrets into the config so scripts can access them uniformly
 config["cds_url"] = os.getenv("CDSAPI_URL")
 config["cds_key"] = os.getenv("CDSAPI_KEY")
-
+ 
 # Include modular rule files
 include: "rules/download_crop.smk"
-
+ 
 # Define the top-level target rule
 def get_all_outputs(wildcards):
     outputs = []
     start_year = config["start_year"]
     end_year = config["end_year"]
+    period_start = (
+        config.get("hist_start_year", start_year)
+        if config.get("include_historical", False)
+        else start_year
+    )
+    period_end = (
+        config.get("hist_end_year", end_year)
+        if config.get("include_historical", False)
+        else end_year
+    )
 
     for scenario in config["selected_scenarios"]:
         for var in config["cds_variables"]:
             agg_type = "sum" if var == "mean_precipitation_flux" else "mean"
-            # Target the final merged historical + scenario file
-            outputs.append(f"output_final_merged/{scenario}/annual_{agg_type}_{var}-{start_year}-{end_year}_{scenario}.nc")
-    return outputs
+            outputs.append(
+                f"output_final_merged/{scenario}/annual_{agg_type}_{var}-{start_year}-{end_year}_{scenario}.nc"
+            )
+            outputs.append(
+                f"output_cropped_{scenario}/annual_{agg_type}_{var}-{period_start}-{period_end}_{scenario}.nc"
+            )
 
+        outputs.extend([
+            f"output_final_merged/{scenario}/annual_timeseries_spatial_mean.csv",
+            f"output_final_merged/{scenario}/annual_timeseries_spatial_mean.txt",
+            f"output_final_merged/{scenario}/annual_timeseries_spatial_mean.nc",
+            f"output_final_merged/{scenario}/timeseries_plots/all_variables_timeseries.txt",
+            f"output_final_merged/{scenario}/tx_indices/annual_temp_indices_spatial_mean.csv",
+            f"output_final_merged/{scenario}/tx_indices/annual_temp_indices_spatial_mean.txt",
+            f"output_final_merged/{scenario}/tx_indices/SU_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/tx_indices/SU_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/tx_indices/HD_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/tx_indices/HD_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/tx_indices/TR_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/tx_indices/TR_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/tx_indices/SU_annual_by_point.csv",
+            f"output_final_merged/{scenario}/tx_indices/SU_annual_by_point.txt",
+            f"output_final_merged/{scenario}/tx_indices/HD_annual_by_point.csv",
+            f"output_final_merged/{scenario}/tx_indices/HD_annual_by_point.txt",
+            f"output_final_merged/{scenario}/tx_indices/TR_annual_by_point.csv",
+            f"output_final_merged/{scenario}/tx_indices/TR_annual_by_point.txt",
+            f"output_final_merged/{scenario}/tx_indices/annual_temp_indices_by_gridpoint.nc",
+        ])
+
+    if config.get("selected_scenarios"):
+        outputs.append(
+            "output_final_merged/timeseries_plots_selected_scenarios_bars/all_variables_timeseries_selected_scenarios.txt"
+        )
+
+    return outputs
+ 
 rule all:
     input:
         get_all_outputs

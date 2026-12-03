@@ -1,3 +1,57 @@
+from pathlib import Path
+
+PERIOD_START = (
+    config.get("hist_start_year", config["start_year"])
+    if config.get("include_historical", False)
+    else config["start_year"]
+)
+PERIOD_END = (
+    config.get("hist_end_year", config["end_year"])
+    if config.get("include_historical", False)
+    else config["end_year"]
+)
+TEMPORAL = config.get("temporal", "daily_mean")
+
+INCLUDE_HISTORICAL = bool(config.get("include_historical", False))
+HIST_START_YEAR = int(config.get("hist_start_year", config["start_year"]))
+HIST_END_YEAR = int(config.get("hist_end_year", config["end_year"]))
+REQUIRE_ALL_PERIODS = bool(config.get("require_all_periods", True))
+FUTURE_PERIODS = config.get(
+    "future_periods",
+    [{"period": "P1", "start": config["start_year"], "end": config["end_year"]}],
+)
+SCENARIO_DIRS = {
+    scen: config.get("scenarios", {}).get(scen, {}).get("out_dir", f"output_cropped_{scen}")
+    for scen in config["selected_scenarios"]
+}
+
+
+def _tx_indices_inputs_for_scenario(scenario: str) -> list:
+    paths = []
+    scen_dir = SCENARIO_DIRS.get(scenario, f"output_cropped_{scenario}")
+    scen_suffix = scenario.replace(".", "")
+
+    if INCLUDE_HISTORICAL:
+        paths.append(
+            f"output_cropped/maximum_2m_temperature_in_the_last_24_hours-{HIST_START_YEAR}-{HIST_END_YEAR}.nc"
+        )
+        paths.append(
+            f"output_cropped/minimum_2m_temperature_in_the_last_24_hours-{HIST_START_YEAR}-{HIST_END_YEAR}.nc"
+        )
+
+    for future in FUTURE_PERIODS:
+        f_start = future["start"]
+        f_end = future["end"]
+        nested_tx = Path(scen_dir) / scenario / f"maximum_2m_temperature_in_the_last_24_hours-{f_start}-{f_end}.nc"
+        nested_tn = Path(scen_dir) / scenario / f"minimum_2m_temperature_in_the_last_24_hours-{f_start}-{f_end}.nc"
+        flat_tx = Path(scen_dir) / f"maximum_2m_temperature_in_the_last_24_hours-{f_start}-{f_end}_{scen_suffix}.nc"
+        flat_tn = Path(scen_dir) / f"minimum_2m_temperature_in_the_last_24_hours-{f_start}-{f_end}_{scen_suffix}.nc"
+
+        paths.append(str(nested_tx) if nested_tx.exists() else str(flat_tx))
+        paths.append(str(nested_tn) if nested_tn.exists() else str(flat_tn))
+
+    return paths
+
 rule download_crop:
     output:
         out_nc = "{out_dir}/{scenario}/{variable}_{year_start}_{year_end}_CROPPED.nc"
@@ -5,7 +59,7 @@ rule download_crop:
         work_dir = lambda wc: config["scenarios"][wc.scenario]["work_dir"]
     script:
         "../scripts/download_and_crop.py"
-
+ 
 rule merge_cropped_to_final:
     input:
         cropped_nc = "{out_dir}/{scenario}/{variable}_{year_start}_{year_end}_CROPPED.nc"
@@ -15,7 +69,7 @@ rule merge_cropped_to_final:
         variable = "((?!annual_)[a-z0-9_]+)"  # Prevents matching annual prefixed names
     script:
         "../scripts/merge_cropped_files.py"
-
+ 
 rule annual_aggregate:
     input:
         nc_file = "{out_dir}/{scenario}/{variable}-{year_start}-{year_end}.nc"
@@ -28,7 +82,7 @@ rule annual_aggregate:
         year_end = "\\d{4}"  # Prevents year_end from eating scenario suffixes like _rcp_4.5
     script:
         "../scripts/annual_aggregate.py"
-
+ 
 rule merge_historical_and_scenarios:
     input:
         annual_nc = "output_cropped_{scenario}/{scenario}/annual_{agg_type}_{variable}-{year_start}-{year_end}.nc"
@@ -44,3 +98,88 @@ rule merge_historical_and_scenarios:
         hist_dir = "output_cropped"
     script:
         "../scripts/merge_historical_and_scenarios.py"
+ 
+rule annual_spatial_mean:
+    input:
+        lambda wc: [
+            f"output_final_merged/{wc.scenario}/annual_{'sum' if var == 'mean_precipitation_flux' else 'mean'}_{var}-{config['start_year']}-{config['end_year']}_{wc.scenario}.nc"
+            for var in config["cds_variables"]
+        ]
+    output:
+        csv="output_final_merged/{scenario}/annual_timeseries_spatial_mean.csv",
+        txt="output_final_merged/{scenario}/annual_timeseries_spatial_mean.txt",
+        nc="output_final_merged/{scenario}/annual_timeseries_spatial_mean.nc",
+    script:
+        "../scripts/annual_spatial_mean.py"
+
+rule plot_annual_spatial_mean:
+    input:
+        csv="output_final_merged/{scenario}/annual_timeseries_spatial_mean.csv"
+    output:
+        all_txt="output_final_merged/{scenario}/timeseries_plots/all_variables_timeseries.txt"
+    params:
+        plot_kind=lambda wc: config.get("plot_kind", "bar")
+    script:
+        "../scripts/plot_annual_spatial_mean.py"
+
+rule compare_annual_spatial_mean_scenarios:
+    input:
+        csvs=expand(
+            "output_final_merged/{scenario}/annual_timeseries_spatial_mean.csv",
+            scenario=config["selected_scenarios"],
+        )
+    output:
+        all_txt="output_final_merged/timeseries_plots_selected_scenarios_bars/all_variables_timeseries_selected_scenarios.txt"
+    params:
+        root_dir="output_final_merged"
+    script:
+        "../scripts/compare_scenarios_spatial_mean.py"
+
+rule annual_aggregate_cropped:
+    input:
+        nc_files=lambda wc: [
+            f"output_cropped_{wc.scenario}/{wc.scenario}/{var}-{PERIOD_START}-{PERIOD_END}.nc"
+            for var in config["cds_variables"]
+        ],
+    output:
+        agg_files=[
+            f"output_cropped_{{scenario}}/annual_{'sum' if var == 'mean_precipitation_flux' else 'mean'}_{var}-{PERIOD_START}-{PERIOD_END}_{{scenario}}.nc"
+            for var in config["cds_variables"]
+        ],
+    params:
+        precip_file=lambda wc: f"mean_precipitation_flux-{PERIOD_START}-{PERIOD_END}.nc",
+        temporal=TEMPORAL,
+    script:
+        "../scripts/annual_aggregate_cropped.py"
+
+rule calc_tx_indices:
+    input:
+        nc_files=lambda wc: _tx_indices_inputs_for_scenario(wc.scenario),
+    output:
+        combined_csv="output_final_merged/{scenario}/tx_indices/annual_temp_indices_spatial_mean.csv",
+        combined_txt="output_final_merged/{scenario}/tx_indices/annual_temp_indices_spatial_mean.txt",
+        su_csv="output_final_merged/{scenario}/tx_indices/SU_annual_spatial_mean.csv",
+        su_txt="output_final_merged/{scenario}/tx_indices/SU_annual_spatial_mean.txt",
+        hd_csv="output_final_merged/{scenario}/tx_indices/HD_annual_spatial_mean.csv",
+        hd_txt="output_final_merged/{scenario}/tx_indices/HD_annual_spatial_mean.txt",
+        tr_csv="output_final_merged/{scenario}/tx_indices/TR_annual_spatial_mean.csv",
+        tr_txt="output_final_merged/{scenario}/tx_indices/TR_annual_spatial_mean.txt",
+        su_pts_csv="output_final_merged/{scenario}/tx_indices/SU_annual_by_point.csv",
+        su_pts_txt="output_final_merged/{scenario}/tx_indices/SU_annual_by_point.txt",
+        hd_pts_csv="output_final_merged/{scenario}/tx_indices/HD_annual_by_point.csv",
+        hd_pts_txt="output_final_merged/{scenario}/tx_indices/HD_annual_by_point.txt",
+        tr_pts_csv="output_final_merged/{scenario}/tx_indices/TR_annual_by_point.csv",
+        tr_pts_txt="output_final_merged/{scenario}/tx_indices/TR_annual_by_point.txt",
+        nc="output_final_merged/{scenario}/tx_indices/annual_temp_indices_by_gridpoint.nc",
+    params:
+        selected_scenarios=lambda wc: [wc.scenario],
+        include_historical=INCLUDE_HISTORICAL,
+        hist_start_year=HIST_START_YEAR,
+        hist_end_year=HIST_END_YEAR,
+        future_periods=FUTURE_PERIODS,
+        require_all_periods=REQUIRE_ALL_PERIODS,
+        hist_dir="output_cropped",
+        scenario_dirs=SCENARIO_DIRS,
+        out_root="output_final_merged",
+    script:
+        "../scripts/calc_tx_indices.py"
