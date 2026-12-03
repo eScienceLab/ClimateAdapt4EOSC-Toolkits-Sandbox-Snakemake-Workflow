@@ -2,8 +2,6 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-KELVIN_TO_C = 273.15
-
 
 def open_ds(nc_path: Path) -> xr.Dataset:
     ds = xr.open_dataset(nc_path, decode_times=True)
@@ -39,8 +37,8 @@ def is_temperature_var(var_name: str, da: xr.DataArray) -> bool:
     return False
 
 
-def convert_temperature_k_to_c(da: xr.DataArray) -> xr.DataArray:
-    out = da - KELVIN_TO_C
+def convert_temperature_k_to_c(da: xr.DataArray, kelvin_to_c: float) -> xr.DataArray:
+    out = da - kelvin_to_c
     out.attrs = dict(da.attrs)
     out.attrs["units"] = "C"
 
@@ -52,7 +50,7 @@ def convert_temperature_k_to_c(da: xr.DataArray) -> xr.DataArray:
     return out
 
 
-def to_celsius_if_needed(da: xr.DataArray) -> xr.DataArray:
+def to_celsius_if_needed(da: xr.DataArray, kelvin_to_c: float) -> xr.DataArray:
     """
     Safely convert temperature to Celsius: check units first, and only use
     the sample-mean heuristic when units are missing.
@@ -60,14 +58,14 @@ def to_celsius_if_needed(da: xr.DataArray) -> xr.DataArray:
     units = str(da.attrs.get("units", "")).strip().lower()
 
     if units in {"k", "kelvin"}:
-        return convert_temperature_k_to_c(da)
+        return convert_temperature_k_to_c(da, kelvin_to_c=kelvin_to_c)
 
     if units == "":
         try:
             sample_mean = float(da.isel(time=0).mean(skipna=True).values)
-            if sample_mean > 100:
-                return convert_temperature_k_to_c(da)
-        except Exception:
+            if np.isfinite(sample_mean) and sample_mean > 100:
+                return convert_temperature_k_to_c(da, kelvin_to_c=kelvin_to_c)
+        except (KeyError, ValueError, TypeError):
             pass
 
     return da
@@ -134,6 +132,7 @@ def annual_aggregate_all_vars_to_file(
     out_path: Path,
     is_precip_file: bool,
     temporal: str,
+    kelvin_to_c: float,
 ):
     ds = open_ds(nc_path)
     out_vars = {}
@@ -155,7 +154,7 @@ def annual_aggregate_all_vars_to_file(
             da2 = da
 
             if is_temperature_var(var_name, da2):
-                da2 = to_celsius_if_needed(da2)
+                da2 = to_celsius_if_needed(da2, kelvin_to_c=kelvin_to_c)
 
             annual = da2.groupby("time.year").mean("time", skipna=True)
             annual.attrs = dict(da2.attrs)
@@ -174,10 +173,13 @@ def annual_aggregate_all_vars_to_file(
 
 
 def main():
+    cfg = snakemake.config
+
     in_files = [Path(p) for p in snakemake.input.nc_files]
     out_files = [Path(p) for p in snakemake.output.agg_files]
     precip_file_name = str(snakemake.params.precip_file)
     temporal = str(snakemake.params.temporal)
+    kelvin_to_c = float(cfg["kelvin_to_c"])
 
     missing = [str(p) for p in in_files if not p.exists()]
     if missing:
@@ -191,6 +193,7 @@ def main():
             out_path=out_path,
             is_precip_file=(in_path.name == precip_file_name),
             temporal=temporal,
+            kelvin_to_c=kelvin_to_c,
         )
 
     print("🎉 Done.")
