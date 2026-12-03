@@ -5,6 +5,8 @@ su_threshold: 25.0  # Summer days: TX > 25°C
 hd_threshold: 35.0  # Hot days: TX > 35°C
 tr_threshold: 20.0  # Tropical nights: TN > 20°C
 
+kelvin_to_c: 273.15
+
 # Bounding box (lat/lon)
 lat_min: 37.92
 lat_max: 38.05
