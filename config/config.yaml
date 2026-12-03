@@ -5,7 +5,11 @@ su_threshold: 25.0  # Summer days: TX > 25°C
 hd_threshold: 35.0  # Hot days: TX > 35°C
 tr_threshold: 20.0  # Tropical nights: TN > 20°C
 
+# Offset subtracted when converting temperature data from Kelvin to Celsius (T_C = T_K - kelvin_to_c)
 kelvin_to_c: 273.15
+
+# Regex matching annual NetCDF filenames to extract aggregation type (mean|sum), variable name, and start/end years
+annual_file_regex: "^annual_(mean|sum)_(.+)-(\\d{4})-(\\d{4})(?:_rcp_(?:45|85))?\\.nc$"
 
 # Bounding box (lat/lon)
 lat_min: 37.92

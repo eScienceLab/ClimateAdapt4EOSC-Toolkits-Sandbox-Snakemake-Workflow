@@ -3,11 +3,9 @@ import re
 import numpy as np
 import xarray as xr
 
-FILE_RE = re.compile(r"^annual_(mean|sum)_(.+)-(\d{4})-(\d{4})(?:_rcp_(?:45|85))?\.nc$")
 
-
-def parse_annual_filename(path: Path):
-    m = FILE_RE.match(path.name)
+def parse_annual_filename(path: Path, file_re: re.Pattern):
+    m = file_re.match(path.name)
     if not m:
         return None
     return {
@@ -20,12 +18,12 @@ def parse_annual_filename(path: Path):
     }
 
 
-def scan_annual_files(folder: Path):
+def scan_annual_files(folder: Path, file_re: re.Pattern):
     if not folder.exists():
         return []
     records = []
     for p in sorted(folder.glob("annual_*.nc")):
-        rec = parse_annual_filename(p)
+        rec = parse_annual_filename(p, file_re=file_re)
         if rec is not None:
             records.append(rec)
     return records
@@ -81,9 +79,12 @@ def merge_file_records(records):
 
 
 def main():
+    cfg = snakemake.config
+
     scenario = snakemake.wildcards.scenario
     aggregation = snakemake.wildcards.agg_type
     variable_label = snakemake.wildcards.variable
+    file_re = re.compile(str(cfg["annual_file_regex"]))
 
     # Correctly point to the scenario subfolder where annual files live
     scenario_dir = Path(snakemake.params.scenario_dir) / scenario
@@ -96,12 +97,12 @@ def main():
         f"\n🌍 Merging historical + scenario for {scenario} [{aggregation}_{variable_label}]..."
     )
 
-    hist_records = scan_annual_files(hist_dir)
+    hist_records = scan_annual_files(hist_dir, file_re=file_re)
     hist_by_key = {rec["key"]: [] for rec in hist_records}
     for rec in hist_records:
         hist_by_key[rec["key"]].append(rec)
 
-    scenario_records = scan_annual_files(scenario_dir)
+    scenario_records = scan_annual_files(scenario_dir, file_re=file_re)
     scen_by_key = {}
     for rec in scenario_records:
         scen_by_key.setdefault(rec["key"], []).append(rec)
