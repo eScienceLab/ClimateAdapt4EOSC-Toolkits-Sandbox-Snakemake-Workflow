@@ -228,17 +228,23 @@ def compute_tx_indices_for_one_period(
 
         su_annual = (tx > su_threshold).groupby("time.year").sum(dim="time")
         su_annual.name = "SU"
-        su_annual.attrs["long_name"] = f"Annual count of summer days with TX > {su_threshold:g}°C"
+        su_annual.attrs["long_name"] = (
+            f"Annual count of summer days with TX > {su_threshold:g}°C"
+        )
         su_annual.attrs["units"] = "days/year"
 
         hd_annual = (tx > hd_threshold).groupby("time.year").sum(dim="time")
         hd_annual.name = "HD"
-        hd_annual.attrs["long_name"] = f"Annual count of hot days with TX > {hd_threshold:g}°C"
+        hd_annual.attrs["long_name"] = (
+            f"Annual count of hot days with TX > {hd_threshold:g}°C"
+        )
         hd_annual.attrs["units"] = "days/year"
 
         tr_annual = (tn > tr_threshold).groupby("time.year").sum(dim="time")
         tr_annual.name = "TR"
-        tr_annual.attrs["long_name"] = f"Annual count of tropical nights with TN > {tr_threshold:g}°C"
+        tr_annual.attrs["long_name"] = (
+            f"Annual count of tropical nights with TN > {tr_threshold:g}°C"
+        )
         tr_annual.attrs["units"] = "days/year"
 
         return {
