@@ -54,8 +54,22 @@ def main() -> None:
     if len(vars_cols) == 0:
         raise ValueError("No common variables found between the two CSV files.")
 
-    print("Historical + RCP 4.5 years:", years45[0], "->", years45[-1], "| count:", len(years45))
-    print("Historical + RCP 8.5 years:", years85[0], "->", years85[-1], "| count:", len(years85))
+    print(
+        "Historical + RCP 4.5 years:",
+        years45[0],
+        "->",
+        years45[-1],
+        "| count:",
+        len(years45),
+    )
+    print(
+        "Historical + RCP 8.5 years:",
+        years85[0],
+        "->",
+        years85[-1],
+        "| count:",
+        len(years85),
+    )
     print("Common variables found:", len(vars_cols))
     print("Variable names:", vars_cols)
 
@@ -159,19 +173,22 @@ def main() -> None:
         )
 
         safe = "".join(
-            ch if ch.isalnum() or ch in ("_", "-", ".") else "_"
-            for ch in col
+            ch if ch.isalnum() or ch in ("_", "-", ".") else "_" for ch in col
         )
 
-        df_single_45 = pd.DataFrame({
-            "Year": years45,
-            f"{col}_historical_rcp45": y45,
-        })
+        df_single_45 = pd.DataFrame(
+            {
+                "Year": years45,
+                f"{col}_historical_rcp45": y45,
+            }
+        )
 
-        df_single_85 = pd.DataFrame({
-            "Year": years85,
-            f"{col}_historical_rcp85": y85,
-        })
+        df_single_85 = pd.DataFrame(
+            {
+                "Year": years85,
+                f"{col}_historical_rcp85": y85,
+            }
+        )
 
         if "Period" in df45.columns:
             df_single_45.insert(1, "Period", df45["Period"].to_numpy())

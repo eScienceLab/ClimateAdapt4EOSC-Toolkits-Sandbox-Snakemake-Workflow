@@ -13,9 +13,7 @@ def standardize_year_column(df: pd.DataFrame, label: str) -> pd.DataFrame:
 
 
 def sanitize_filename(name: str) -> str:
-    return "".join(
-        ch if ch.isalnum() or ch in ("_", "-", ".") else "_" for ch in name
-    )
+    return "".join(ch if ch.isalnum() or ch in ("_", "-", ".") else "_" for ch in name)
 
 
 def build_combined_table(

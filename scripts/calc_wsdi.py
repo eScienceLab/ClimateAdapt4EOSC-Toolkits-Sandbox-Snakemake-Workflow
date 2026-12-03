@@ -43,7 +43,9 @@ def to_celsius_if_needed(da: xr.DataArray) -> xr.DataArray:
     return da
 
 
-def remove_leap_day_if_needed(da: xr.DataArray, drop_leap_day: bool = True) -> xr.DataArray:
+def remove_leap_day_if_needed(
+    da: xr.DataArray, drop_leap_day: bool = True
+) -> xr.DataArray:
     if not drop_leap_day:
         return da
 
@@ -123,12 +125,12 @@ def build_smoothed_percentile_threshold(
         center=True,
         min_periods=window,
     ).mean()
-    smoothed = smoothed.sel(
-        doy_noleap=slice(1, tx_doy_pct.sizes["doy_noleap"])
-    )
+    smoothed = smoothed.sel(doy_noleap=slice(1, tx_doy_pct.sizes["doy_noleap"]))
 
     smoothed.name = "TX90p_threshold"
-    smoothed.attrs["long_name"] = "90th percentile threshold of daily maximum temperature"
+    smoothed.attrs["long_name"] = (
+        "90th percentile threshold of daily maximum temperature"
+    )
     smoothed.attrs["units"] = tx_da.attrs.get("units", "C")
     return smoothed
 
@@ -285,10 +287,7 @@ def threshold_to_dataframe(threshold_doy: xr.DataArray) -> pd.DataFrame:
 
 
 def save_netcdf_compressed(ds: xr.Dataset, out_path: Path) -> None:
-    encoding = {
-        var: {"zlib": True, "complevel": 4}
-        for var in ds.data_vars
-    }
+    encoding = {var: {"zlib": True, "complevel": 4} for var in ds.data_vars}
     ds.to_netcdf(out_path, encoding=encoding)
 
 
@@ -296,36 +295,51 @@ def build_scenario_periods(cfg: dict, scenario_name: str) -> list:
     hist_dir = Path(cfg.get("hist_dir", "output_cropped"))
     tx_prefix = cfg.get("tx_filename", "maximum_2m_temperature_in_the_last_24_hours")
     scenario_cfg = cfg.get("scenarios", {}).get(scenario_name, {})
-    scenario_out_dir = Path(scenario_cfg.get("out_dir", f"output_cropped_{scenario_name}"))
+    scenario_out_dir = Path(
+        scenario_cfg.get("out_dir", f"output_cropped_{scenario_name}")
+    )
     periods = []
 
     if cfg.get("include_historical", False):
         hist_start = int(cfg["hist_start_year"])
         hist_end = int(cfg["hist_end_year"])
-        periods.append({
-            "period": "HIST",
-            "start": hist_start,
-            "end": hist_end,
-            "path": hist_dir / f"{tx_prefix}_{hist_start}_{hist_end}_CROPPED.nc",
-        })
+        periods.append(
+            {
+                "period": "HIST",
+                "start": hist_start,
+                "end": hist_end,
+                "path": hist_dir / f"{tx_prefix}_{hist_start}_{hist_end}_CROPPED.nc",
+            }
+        )
 
     future_periods = cfg.get(
         "future_periods",
-        [{"period": "P1", "start": int(cfg["start_year"]), "end": int(cfg["end_year"])}],
+        [
+            {
+                "period": "P1",
+                "start": int(cfg["start_year"]),
+                "end": int(cfg["end_year"]),
+            }
+        ],
     )
 
     for p in future_periods:
         start = int(p["start"])
         end = int(p["end"])
         label = p["period"]
-        periods.append({
-            "period": label,
-            "start": start,
-            "end": end,
-            "path": scenario_out_dir / scenario_name / f"{tx_prefix}_{start}_{end}_CROPPED.nc",
-        })
+        periods.append(
+            {
+                "period": label,
+                "start": start,
+                "end": end,
+                "path": scenario_out_dir
+                / scenario_name
+                / f"{tx_prefix}_{start}_{end}_CROPPED.nc",
+            }
+        )
 
     return periods
+
 
 def main() -> None:
     cfg = snakemake.config
@@ -380,7 +394,9 @@ def main() -> None:
 
     threshold_df = threshold_to_dataframe(threshold_doy)
     threshold_df.to_csv(scenario_out_dir / "TX_90th_percentile_by_dayofyear.csv")
-    threshold_df.to_csv(scenario_out_dir / "TX_90th_percentile_by_dayofyear.txt", sep="\t")
+    threshold_df.to_csv(
+        scenario_out_dir / "TX_90th_percentile_by_dayofyear.txt", sep="\t"
+    )
 
     threshold_ds = xr.Dataset({"TX90p_threshold": threshold_doy})
     save_netcdf_compressed(
@@ -440,11 +456,13 @@ def main() -> None:
     years = wsdi_ts["year"].values
     period_col = [period_for_year(y, used_periods) for y in years]
 
-    df_wsdi = pd.DataFrame({
-        "Year": years,
-        "Period": period_col,
-        "WSDI": wsdi_ts.values,
-    })
+    df_wsdi = pd.DataFrame(
+        {
+            "Year": years,
+            "Period": period_col,
+            "WSDI": wsdi_ts.values,
+        }
+    )
 
     out_csv = scenario_out_dir / "WSDI_annual_spatial_mean.csv"
     out_txt = scenario_out_dir / "WSDI_annual_spatial_mean.txt"
@@ -469,10 +487,12 @@ def main() -> None:
     print("   -", out_points_csv)
     print("   -", out_points_txt)
 
-    out_ds = xr.Dataset({
-        "WSDI": wsdi_all,
-        "TX90p_threshold": threshold_doy,
-    })
+    out_ds = xr.Dataset(
+        {
+            "WSDI": wsdi_all,
+            "TX90p_threshold": threshold_doy,
+        }
+    )
     out_ds.attrs["scenario"] = scenario_name
     out_ds.attrs["periods"] = ", ".join(
         [f"{p['period']} ({p['start']}-{p['end']})" for p in used_periods]
@@ -497,7 +517,11 @@ def main() -> None:
         "Periods used:",
         ", ".join([f"{p['period']} ({p['start']}-{p['end']})" for p in used_periods]),
     )
-    print("WSDI min/max:", float(np.nanmin(wsdi_ts.values)), float(np.nanmax(wsdi_ts.values)))
+    print(
+        "WSDI min/max:",
+        float(np.nanmin(wsdi_ts.values)),
+        float(np.nanmax(wsdi_ts.values)),
+    )
     print("Mean WSDI:", float(np.nanmean(wsdi_ts.values)))
 
     tx_hist.close()

@@ -50,7 +50,9 @@ def get_combine_settings(cfg: dict) -> dict:
         if str(x).strip()
     ]
     if not index_folders:
-        raise ValueError("'combine_indices.index_folders' must contain at least one folder name.")
+        raise ValueError(
+            "'combine_indices.index_folders' must contain at least one folder name."
+        )
 
     out_folder_name = _require_non_empty_str(comb, "out_folder_name", "combine_indices")
     out_txt_name = _require_non_empty_str(comb, "out_txt_name", "combine_indices")
@@ -62,12 +64,17 @@ def get_combine_settings(cfg: dict) -> dict:
         if str(k).strip()
     ]
 
-    if "period_order" not in comb or not isinstance(comb["period_order"], dict) or not comb["period_order"]:
-        raise KeyError("Missing or invalid 'combine_indices.period_order' mapping in config.yaml.")
+    if (
+        "period_order" not in comb
+        or not isinstance(comb["period_order"], dict)
+        or not comb["period_order"]
+    ):
+        raise KeyError(
+            "Missing or invalid 'combine_indices.period_order' mapping in config.yaml."
+        )
 
     period_order = {
-        str(k).strip().upper(): int(v)
-        for k, v in comb["period_order"].items()
+        str(k).strip().upper(): int(v) for k, v in comb["period_order"].items()
     }
 
     return {
@@ -89,11 +96,13 @@ def build_periods(cfg: dict) -> list[dict]:
             raise KeyError(
                 "'include_historical' is true, so 'hist_start_year' and 'hist_end_year' are required in config.yaml."
             )
-        periods.append({
-            "period": "HIST",
-            "start": int(cfg["hist_start_year"]),
-            "end": int(cfg["hist_end_year"]),
-        })
+        periods.append(
+            {
+                "period": "HIST",
+                "start": int(cfg["hist_start_year"]),
+                "end": int(cfg["hist_end_year"]),
+            }
+        )
 
     future_periods = _require_non_empty_list(cfg, "future_periods", "root config")
     for idx, p in enumerate(future_periods, start=1):
@@ -101,14 +110,20 @@ def build_periods(cfg: dict) -> list[dict]:
             raise ValueError(f"Entry #{idx} in 'future_periods' must be a mapping.")
         label = str(p.get("period") or p.get("name") or "").strip().upper()
         if not label:
-            raise ValueError(f"Entry #{idx} in 'future_periods' is missing a 'period' label.")
+            raise ValueError(
+                f"Entry #{idx} in 'future_periods' is missing a 'period' label."
+            )
         if "start" not in p or "end" not in p:
-            raise KeyError(f"Entry #{idx} ('{label}') in 'future_periods' requires 'start' and 'end' years.")
-        periods.append({
-            "period": label,
-            "start": int(p["start"]),
-            "end": int(p["end"]),
-        })
+            raise KeyError(
+                f"Entry #{idx} ('{label}') in 'future_periods' requires 'start' and 'end' years."
+            )
+        periods.append(
+            {
+                "period": label,
+                "start": int(p["start"]),
+                "end": int(p["end"]),
+            }
+        )
 
     return periods
 
@@ -217,7 +232,8 @@ def combine_for_scenario(
 
     if explicit_txt_files is not None:
         txt_files = [
-            fp for fp in sorted(explicit_txt_files)
+            fp
+            for fp in sorted(explicit_txt_files)
             if fp.suffix.lower() == ".txt"
             and fp.exists()
             and not should_skip_file(fp, skip_keywords)
@@ -313,7 +329,9 @@ def combine_for_scenario(
 
 def run_from_snakemake(smk) -> None:
     if not hasattr(smk, "config") or not smk.config:
-        raise RuntimeError("Snakemake config is missing; config.yaml must be loaded by the workflow.")
+        raise RuntimeError(
+            "Snakemake config is missing; config.yaml must be loaded by the workflow."
+        )
 
     cfg = smk.config
     settings = get_combine_settings(cfg)
@@ -321,8 +339,12 @@ def run_from_snakemake(smk) -> None:
 
     scenario = str(smk.wildcards.scenario)
     base_dir = Path(getattr(smk.params, "base_dir", settings["merged_dir"]))
-    index_folders = list(getattr(smk.params, "index_folders", settings["index_folders"]))
-    out_folder_name = str(getattr(smk.params, "out_folder_name", settings["out_folder_name"]))
+    index_folders = list(
+        getattr(smk.params, "index_folders", settings["index_folders"])
+    )
+    out_folder_name = str(
+        getattr(smk.params, "out_folder_name", settings["out_folder_name"])
+    )
     out_txt = Path(smk.output.txt) if getattr(smk.output, "txt", None) else None
     out_csv = Path(smk.output.csv) if getattr(smk.output, "csv", None) else None
     input_files = [Path(p) for p in smk.input] if getattr(smk, "input", None) else None
@@ -342,7 +364,9 @@ def run_from_snakemake(smk) -> None:
         out_csv_override=out_csv,
     )
     if not ok:
-        raise RuntimeError(f"Failed to combine climate indices for scenario '{scenario}'.")
+        raise RuntimeError(
+            f"Failed to combine climate indices for scenario '{scenario}'."
+        )
 
 
 def main() -> None:
@@ -357,7 +381,9 @@ def main() -> None:
     settings = get_combine_settings(cfg)
     periods = build_periods(cfg)
 
-    scenarios = args.scenarios or _require_non_empty_list(cfg, "selected_scenarios", "root config")
+    scenarios = args.scenarios or _require_non_empty_list(
+        cfg, "selected_scenarios", "root config"
+    )
 
     for scenario in scenarios:
         combine_for_scenario(

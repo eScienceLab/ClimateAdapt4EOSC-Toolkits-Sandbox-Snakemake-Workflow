@@ -89,7 +89,9 @@ def convert_precip_to_daily_mm(da: xr.DataArray) -> xr.DataArray:
         rr_step.attrs = dict(da.attrs)
         rr_step.attrs["units"] = "mm"
     else:
-        print(f"Warning: unknown precipitation units '{units}'. Continuing without unit conversion.")
+        print(
+            f"Warning: unknown precipitation units '{units}'. Continuing without unit conversion."
+        )
         rr_step = da.copy()
 
     if np.isclose(step_seconds, 86400.0):
@@ -105,7 +107,9 @@ def convert_precip_to_daily_mm(da: xr.DataArray) -> xr.DataArray:
     rr_daily.attrs = dict(rr_step.attrs)
     rr_daily.attrs["units"] = "mm/day"
     if "long_name" in rr_daily.attrs:
-        rr_daily.attrs["long_name"] = f"{rr_daily.attrs['long_name']} (daily precipitation in mm/day)"
+        rr_daily.attrs["long_name"] = (
+            f"{rr_daily.attrs['long_name']} (daily precipitation in mm/day)"
+        )
     else:
         rr_daily.attrs["long_name"] = "Daily precipitation in mm/day"
 
@@ -145,7 +149,9 @@ def compute_cdd_annual(rr: xr.DataArray, dry_threshold: float) -> xr.DataArray:
         cdd_year = np.zeros(arr_2d.shape[1], dtype=np.float32)
 
         for i in range(arr_2d.shape[1]):
-            cdd_year[i] = max_consecutive_dry_1d(arr_2d[:, i], dry_threshold=dry_threshold)
+            cdd_year[i] = max_consecutive_dry_1d(
+                arr_2d[:, i], dry_threshold=dry_threshold
+            )
 
         cdd_year = cdd_year.reshape(arr.shape[1:])
         cdd_list.append(cdd_year)
@@ -161,7 +167,9 @@ def compute_cdd_annual(rr: xr.DataArray, dry_threshold: float) -> xr.DataArray:
         dims=["year"] + other_dims,
         name="CDD",
     )
-    cdd_annual.attrs["long_name"] = f"Annual maximum consecutive dry days (RR < {dry_threshold} mm)"
+    cdd_annual.attrs["long_name"] = (
+        f"Annual maximum consecutive dry days (RR < {dry_threshold} mm)"
+    )
     cdd_annual.attrs["units"] = "days"
     return cdd_annual
 
@@ -189,7 +197,9 @@ def compute_indices_for_one_file(
         print(f"      Original units: {da.attrs.get('units', 'UNKNOWN')}")
 
         rr = convert_precip_to_daily_mm(da)
-        rr = rr.sel(time=(rr["time.year"] >= start_year) & (rr["time.year"] <= end_year))
+        rr = rr.sel(
+            time=(rr["time.year"] >= start_year) & (rr["time.year"] <= end_year)
+        )
 
         if rr.sizes.get("time", 0) == 0:
             raise ValueError(
@@ -208,7 +218,9 @@ def compute_indices_for_one_file(
         rr_5day = rr.rolling(time=5, min_periods=5).sum()
         rx5day_annual = rr_5day.groupby("time.year").max(dim="time")
         rx5day_annual.name = "Rx5day"
-        rx5day_annual.attrs["long_name"] = "Annual maximum consecutive 5-day precipitation"
+        rx5day_annual.attrs["long_name"] = (
+            "Annual maximum consecutive 5-day precipitation"
+        )
         rx5day_annual.attrs["units"] = "mm"
 
         cdd_annual = compute_cdd_annual(rr, dry_threshold=dry_threshold)
@@ -406,7 +418,9 @@ def run_precip_indices(cfg: dict, scenario_name: str, out_dir: Path) -> None:
     ]:
         df_single = df_all[["Year", "Period", index_name]]
         df_single.to_csv(out_dir / f"{index_name}_annual_spatial_mean.csv", index=False)
-        df_single.to_csv(out_dir / f"{index_name}_annual_spatial_mean.txt", sep="\t", index=False)
+        df_single.to_csv(
+            out_dir / f"{index_name}_annual_spatial_mean.txt", sep="\t", index=False
+        )
 
         df_points = annual_points_to_dataframe(da_all, used_periods)
         df_points.to_csv(out_dir / f"{index_name}_annual_by_point.csv")
@@ -440,9 +454,19 @@ def run_precip_indices(cfg: dict, scenario_name: str, out_dir: Path) -> None:
         "Periods used:",
         ", ".join([f"{p['period']} ({p['start']}-{p['end']})" for p in used_periods]),
     )
-    print("Rx5day min/max:", float(np.nanmin(rx5day_ts.values)), float(np.nanmax(rx5day_ts.values)))
-    print("R20mm min/max:", float(np.nanmin(r20_ts.values)), float(np.nanmax(r20_ts.values)))
-    print("CDD min/max:", float(np.nanmin(cdd_ts.values)), float(np.nanmax(cdd_ts.values)))
+    print(
+        "Rx5day min/max:",
+        float(np.nanmin(rx5day_ts.values)),
+        float(np.nanmax(rx5day_ts.values)),
+    )
+    print(
+        "R20mm min/max:",
+        float(np.nanmin(r20_ts.values)),
+        float(np.nanmax(r20_ts.values)),
+    )
+    print(
+        "CDD min/max:", float(np.nanmin(cdd_ts.values)), float(np.nanmax(cdd_ts.values))
+    )
     print("Outputs saved under:", out_dir.resolve())
 
 
