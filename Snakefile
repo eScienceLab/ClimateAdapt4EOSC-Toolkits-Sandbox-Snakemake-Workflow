@@ -31,6 +31,12 @@ def get_all_outputs(wildcards):
         else end_year
     )
 
+    comb_cfg = config["combine_indices"]
+    merged_dir = config["merged_out_dir"]
+    comb_dir = comb_cfg["out_folder_name"]
+    comb_txt = comb_cfg["out_txt_name"]
+    comb_csv = comb_cfg["out_csv_name"]
+
     for scenario in config["selected_scenarios"]:
         for var in config["cds_variables"]:
             agg_type = "sum" if var == "mean_precipitation_flux" else "mean"
@@ -84,7 +90,12 @@ def get_all_outputs(wildcards):
             f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_point.csv",
             f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_point.txt",
             f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_gridpoint.nc",
-            ])
+        ])
+
+        outputs.extend([
+            f"{merged_dir}/{scenario}/{comb_dir}/{comb_txt}",
+            f"{merged_dir}/{scenario}/{comb_dir}/{comb_csv}",
+        ])
 
     if config.get("selected_scenarios"):
         outputs.append(

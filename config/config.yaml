@@ -106,3 +106,31 @@ wsdi_min_run: 6
 
 # If true, exclude February 29 so all years follow a consistent 365-day calendar
 wsdi_drop_leap_day: true
+
+# ============================================================
+# Combine all climate indices settings (required)
+# ============================================================
+merged_out_dir: "output_final_merged"
+
+combine_indices:
+  index_folders:
+    - "tx_indices"
+    - "temperature_indices"
+    - "tn_indices"
+    - "precip_indices"
+    - "wsdi_indices"
+  out_folder_name: "final_combined_indices"
+  out_txt_name: "all_climate_indices_by_year_period.txt"
+  out_csv_name: "all_climate_indices_by_year_period.csv"
+  skip_keywords:
+    - "by_point"
+    - "by_gridpoint"
+    - "threshold"
+    - "percentile"
+    - "dayofyear"
+    - "all_climate_indices"
+  period_order:
+    HIST: 1
+    P1: 2
+    P2: 3
+    unknown: 99

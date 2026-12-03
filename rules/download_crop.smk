@@ -286,3 +286,31 @@ rule calc_wsdi:
         wsdi_grid_nc="output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_gridpoint.nc",
     script:
         "../scripts/calc_wsdi.py"
+
+COMB_CFG = config["combine_indices"]
+MERGED_DIR = config["merged_out_dir"]
+COMB_DIR = COMB_CFG["out_folder_name"]
+COMB_TXT = COMB_CFG["out_txt_name"]
+COMB_CSV = COMB_CFG["out_csv_name"]
+
+
+rule combine_climate_indices:
+    input:
+        f"{MERGED_DIR}/{{scenario}}/tx_indices/annual_temp_indices_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/tx_indices/SU_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/tx_indices/HD_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/tx_indices/TR_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/precip_indices/annual_precip_indices_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/precip_indices/Rx5day_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/precip_indices/R20mm_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/precip_indices/CDD_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/wsdi_indices/WSDI_annual_spatial_mean.txt",
+    output:
+        txt=f"{MERGED_DIR}/{{scenario}}/{COMB_DIR}/{COMB_TXT}",
+        csv=f"{MERGED_DIR}/{{scenario}}/{COMB_DIR}/{COMB_CSV}",
+    params:
+        base_dir=MERGED_DIR,
+        index_folders=COMB_CFG["index_folders"],
+        out_folder_name=COMB_DIR,
+    script:
+        "../scripts/combine_climate_indices.py"
