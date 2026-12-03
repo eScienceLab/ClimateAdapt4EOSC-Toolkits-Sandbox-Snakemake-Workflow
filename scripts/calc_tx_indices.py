@@ -3,13 +3,6 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-TX_FILENAME = "maximum_2m_temperature_in_the_last_24_hours"
-TN_FILENAME = "minimum_2m_temperature_in_the_last_24_hours"
-
-SU_THRESHOLD = 25.0  # Summer days: TX > 25°C
-HD_THRESHOLD = 35.0  # Hot days: TX > 35°C
-TR_THRESHOLD = 20.0  # Tropical nights: TN > 20°C
-
 
 def build_scenario_periods(
     selected_scenarios: list,
@@ -19,6 +12,8 @@ def build_scenario_periods(
     future_periods: list,
     hist_dir: Path,
     scenario_dirs: dict,
+    tx_filename: str,
+    tn_filename: str,
 ) -> dict:
     temp_scenario_periods = {}
 
@@ -30,8 +25,8 @@ def build_scenario_periods(
         scenario_suffix = scenario.replace(".", "")
 
         if include_historical:
-            hist_tx = hist_dir / f"{TX_FILENAME}-{hist_start_year}-{hist_end_year}.nc"
-            hist_tn = hist_dir / f"{TN_FILENAME}-{hist_start_year}-{hist_end_year}.nc"
+            hist_tx = hist_dir / f"{tx_filename}-{hist_start_year}-{hist_end_year}.nc"
+            hist_tn = hist_dir / f"{tn_filename}-{hist_start_year}-{hist_end_year}.nc"
             periods.append(
                 {
                     "period": "HIST",
@@ -46,10 +41,10 @@ def build_scenario_periods(
         for future in future_periods:
             start = int(future["start"])
             end = int(future["end"])
-            nested_tx = scenario_dir / scenario / f"{TX_FILENAME}-{start}-{end}.nc"
-            nested_tn = scenario_dir / scenario / f"{TN_FILENAME}-{start}-{end}.nc"
-            flat_tx = scenario_dir / f"{TX_FILENAME}-{start}-{end}_{scenario_suffix}.nc"
-            flat_tn = scenario_dir / f"{TN_FILENAME}-{start}-{end}_{scenario_suffix}.nc"
+            nested_tx = scenario_dir / scenario / f"{tx_filename}-{start}-{end}.nc"
+            nested_tn = scenario_dir / scenario / f"{tn_filename}-{start}-{end}.nc"
+            flat_tx = scenario_dir / f"{tx_filename}-{start}-{end}_{scenario_suffix}.nc"
+            flat_tn = scenario_dir / f"{tn_filename}-{start}-{end}_{scenario_suffix}.nc"
 
             periods.append(
                 {
@@ -181,6 +176,9 @@ def compute_tx_indices_for_one_period(
     tn_path: Path,
     start_year: int,
     end_year: int,
+    su_threshold: float,
+    hd_threshold: float,
+    tr_threshold: float,
 ) -> dict:
     if not tx_path.exists():
         raise FileNotFoundError(f"❌ TX file not found: {tx_path}")
@@ -228,19 +226,19 @@ def compute_tx_indices_for_one_period(
         print(f"      TX units after conversion: {tx.attrs.get('units', 'UNKNOWN')}")
         print(f"      TN units after conversion: {tn.attrs.get('units', 'UNKNOWN')}")
 
-        su_annual = (tx > SU_THRESHOLD).groupby("time.year").sum(dim="time")
+        su_annual = (tx > su_threshold).groupby("time.year").sum(dim="time")
         su_annual.name = "SU"
-        su_annual.attrs["long_name"] = "Annual count of summer days with TX > 25°C"
+        su_annual.attrs["long_name"] = f"Annual count of summer days with TX > {su_threshold:g}°C"
         su_annual.attrs["units"] = "days/year"
 
-        hd_annual = (tx > HD_THRESHOLD).groupby("time.year").sum(dim="time")
+        hd_annual = (tx > hd_threshold).groupby("time.year").sum(dim="time")
         hd_annual.name = "HD"
-        hd_annual.attrs["long_name"] = "Annual count of hot days with TX > 35°C"
+        hd_annual.attrs["long_name"] = f"Annual count of hot days with TX > {hd_threshold:g}°C"
         hd_annual.attrs["units"] = "days/year"
 
-        tr_annual = (tn > TR_THRESHOLD).groupby("time.year").sum(dim="time")
+        tr_annual = (tn > tr_threshold).groupby("time.year").sum(dim="time")
         tr_annual.name = "TR"
-        tr_annual.attrs["long_name"] = "Annual count of tropical nights with TN > 20°C"
+        tr_annual.attrs["long_name"] = f"Annual count of tropical nights with TN > {tr_threshold:g}°C"
         tr_annual.attrs["units"] = "days/year"
 
         return {
@@ -315,6 +313,9 @@ def run_for_scenario(
     periods: list,
     out_root: Path,
     require_all_periods: bool,
+    su_threshold: float,
+    hd_threshold: float,
+    tr_threshold: float,
 ):
     print()
     print("=" * 70)
@@ -362,6 +363,9 @@ def run_for_scenario(
             tn_path=tn_path,
             start_year=start_year,
             end_year=end_year,
+            su_threshold=su_threshold,
+            hd_threshold=hd_threshold,
+            tr_threshold=tr_threshold,
         )
         su_list.append(result["SU"])
         hd_list.append(result["HD"])
@@ -451,9 +455,9 @@ def run_for_scenario(
     )
     out_ds.attrs["description"] = (
         "Annual temperature indices computed from TX and TN files. "
-        "SU: annual count of days with TX > 25°C. "
-        "HD: annual count of days with TX > 35°C. "
-        "TR: annual count of tropical nights with TN > 20°C."
+        f"SU: annual count of days with TX > {su_threshold:g}°C. "
+        f"HD: annual count of days with TX > {hd_threshold:g}°C. "
+        f"TR: annual count of tropical nights with TN > {tr_threshold:g}°C."
     )
 
     out_nc = scenario_out_dir / "annual_temp_indices_by_gridpoint.nc"
@@ -476,6 +480,8 @@ def run_for_scenario(
 
 
 def main():
+    cfg = snakemake.config
+
     selected_scenarios = list(snakemake.params.selected_scenarios)
     include_historical = bool(snakemake.params.include_historical)
     hist_start_year = int(snakemake.params.hist_start_year)
@@ -487,6 +493,12 @@ def main():
     out_root = Path(snakemake.params.out_root)
     out_root.mkdir(parents=True, exist_ok=True)
 
+    tx_filename = str(cfg["tx_filename"])
+    tn_filename = str(cfg["tn_filename"])
+    su_threshold = float(cfg["su_threshold"])
+    hd_threshold = float(cfg["hd_threshold"])
+    tr_threshold = float(cfg["tr_threshold"])
+
     temp_scenario_periods = build_scenario_periods(
         selected_scenarios=selected_scenarios,
         include_historical=include_historical,
@@ -495,6 +507,8 @@ def main():
         future_periods=future_periods,
         hist_dir=hist_dir,
         scenario_dirs=scenario_dirs,
+        tx_filename=tx_filename,
+        tn_filename=tn_filename,
     )
 
     for scenario_name, periods in temp_scenario_periods.items():
@@ -503,6 +517,9 @@ def main():
             periods=periods,
             out_root=out_root,
             require_all_periods=require_all_periods,
+            su_threshold=su_threshold,
+            hd_threshold=hd_threshold,
+            tr_threshold=tr_threshold,
         )
 
     print()
