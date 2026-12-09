@@ -37,8 +37,10 @@ def to_celsius_if_needed(da: xr.DataArray) -> xr.DataArray:
             out.attrs = dict(da.attrs)
             out.attrs["units"] = "C"
             return out
-    except Exception:
-        pass
+    except (ValueError, 
+            TypeError, 
+            KeyError, IndexError) as e:
+        print(f"Could not auto-detect Kelvin units from sample mean: {e}")
 
     return da
 
