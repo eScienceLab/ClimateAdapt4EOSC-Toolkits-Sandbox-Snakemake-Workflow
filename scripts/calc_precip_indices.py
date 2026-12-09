@@ -1,0 +1,477 @@
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import xarray as xr
+
+
+def find_main_variable(ds: xr.Dataset) -> str:
+    """Identify the primary precipitation variable with a time dimension."""
+    candidates = [var for var in ds.data_vars if "time" in ds[var].dims]
+    if not candidates:
+        raise ValueError(
+            f"No data variable with 'time' dimension found. Available variables: {list(ds.data_vars)}"
+        )
+
+    if len(candidates) == 1:
+        return candidates[0]
+
+    preferred_keywords = ["precip", "precipitation", "rain", "rr", "prcp", "flux"]
+    scored = []
+    for var in candidates:
+        score = sum(1 for kw in preferred_keywords if kw.lower() in var.lower())
+        scored.append((score, var))
+
+    scored.sort(reverse=True)
+    return scored[0][1]
+
+
+def infer_constant_timestep_seconds(time_coord: xr.DataArray) -> float:
+    """Compute time step in seconds and require a constant step across the series."""
+    time_values = time_coord.values
+    if len(time_values) < 2:
+        raise ValueError("Not enough time steps to infer time step.")
+
+    diffs = np.diff(time_values)
+    # Handle both numpy datetime64 and cftime objects
+    if np.issubdtype(diffs.dtype, np.timedelta64):
+        diffs_sec = (diffs / np.timedelta64(1, "s")).astype(float)
+    else:
+        diffs_sec = np.array([d.total_seconds() for d in diffs], dtype=float)
+
+    if not np.allclose(diffs_sec, diffs_sec[0]):
+        raise ValueError(
+            f"Time step is not constant ({diffs_sec[:5]}). Cannot convert precipitation flux reliably."
+        )
+
+    return float(diffs_sec[0])
+
+
+def convert_precip_to_daily_mm(da: xr.DataArray) -> xr.DataArray:
+    """Convert precipitation flux/amount/sub-daily series to daily precipitation (mm/day)."""
+    if "time" not in da.dims:
+        raise ValueError("Precipitation variable does not have a 'time' dimension.")
+
+    da = da.sortby("time")
+    units = str(da.attrs.get("units", "")).strip().lower()
+
+    flux_units = {
+        "kg m-2 s-1",
+        "kg m^-2 s^-1",
+        "kg/m^2/s",
+        "kg m**-2 s**-1",
+    }
+    daily_units = {
+        "mm/day",
+        "mm d-1",
+        "mm per day",
+        "mm day-1",
+    }
+    amount_units = {
+        "mm",
+        "millimeter",
+        "millimeters",
+    }
+
+    if units in daily_units:
+        rr_daily = da.copy()
+        rr_daily.attrs = dict(da.attrs)
+        rr_daily.attrs["units"] = "mm/day"
+        return rr_daily
+
+    step_seconds = infer_constant_timestep_seconds(da["time"])
+
+    if units in flux_units or units == "":
+        rr_step = (da * step_seconds).astype("float32")
+        rr_step.attrs = dict(da.attrs)
+        rr_step.attrs["units"] = "mm"
+    elif units in amount_units:
+        rr_step = da.copy()
+        rr_step.attrs = dict(da.attrs)
+        rr_step.attrs["units"] = "mm"
+    else:
+        print(
+            f"Warning: unknown precipitation units '{units}'. Continuing without unit conversion."
+        )
+        rr_step = da.copy()
+
+    if np.isclose(step_seconds, 86400.0):
+        rr_daily = rr_step
+    elif step_seconds < 86400.0:
+        rr_daily = rr_step.resample(time="1D").sum(skipna=True)
+    else:
+        raise ValueError(
+            f"Time step is larger than daily ({step_seconds} seconds). "
+            "Rx5day, R20mm, and CDD require daily data."
+        )
+
+    rr_daily.attrs = dict(rr_step.attrs)
+    rr_daily.attrs["units"] = "mm/day"
+    if "long_name" in rr_daily.attrs:
+        rr_daily.attrs["long_name"] = (
+            f"{rr_daily.attrs['long_name']} (daily precipitation in mm/day)"
+        )
+    else:
+        rr_daily.attrs["long_name"] = "Daily precipitation in mm/day"
+
+    return rr_daily
+
+
+def max_consecutive_dry_1d(arr_1d: np.ndarray, dry_threshold: float) -> float:
+    """Return the maximum run length of consecutive finite days with RR < dry_threshold."""
+    max_run = 0
+    current_run = 0
+
+    for val in arr_1d:
+        if np.isfinite(val) and val < dry_threshold:
+            current_run += 1
+            if current_run > max_run:
+                max_run = current_run
+        else:
+            current_run = 0
+
+    return float(max_run)
+
+
+def compute_cdd_annual(rr: xr.DataArray, dry_threshold: float) -> xr.DataArray:
+    """Compute annual maximum consecutive dry days per spatial point."""
+    other_dims = [d for d in rr.dims if d != "time"]
+    if not other_dims:
+        raise ValueError("No spatial/point dimension found besides 'time'.")
+
+    rr = rr.transpose("time", *other_dims)
+    years = np.unique(rr["time.year"].values)
+    cdd_list = []
+
+    for y in years:
+        rr_year = rr.sel(time=rr["time.year"] == y)
+        arr = rr_year.values
+        arr_2d = arr.reshape(arr.shape[0], -1)
+        cdd_year = np.zeros(arr_2d.shape[1], dtype=np.float32)
+
+        for i in range(arr_2d.shape[1]):
+            cdd_year[i] = max_consecutive_dry_1d(
+                arr_2d[:, i], dry_threshold=dry_threshold
+            )
+
+        cdd_year = cdd_year.reshape(arr.shape[1:])
+        cdd_list.append(cdd_year)
+
+    coords = {"year": years}
+    for d in other_dims:
+        if d in rr.coords:
+            coords[d] = rr.coords[d]
+
+    cdd_annual = xr.DataArray(
+        data=np.stack(cdd_list, axis=0),
+        coords=coords,
+        dims=["year"] + other_dims,
+        name="CDD",
+    )
+    cdd_annual.attrs["long_name"] = (
+        f"Annual maximum consecutive dry days (RR < {dry_threshold} mm)"
+    )
+    cdd_annual.attrs["units"] = "days"
+    return cdd_annual
+
+
+def compute_indices_for_one_file(
+    nc_path: Path,
+    start_year: int,
+    end_year: int,
+    r20_threshold: float,
+    dry_threshold: float,
+) -> dict[str, xr.DataArray]:
+    """Compute annual R20mm, Rx5day, and CDD for one precipitation NetCDF file."""
+    if not nc_path.exists():
+        raise FileNotFoundError(f"Input file not found: {nc_path}")
+
+    ds = xr.open_dataset(nc_path, decode_times=True)
+    try:
+        print(f"      File: {nc_path}")
+        print(f"      Dataset variables: {list(ds.data_vars)}")
+        print(f"      Dataset dims: {dict(ds.sizes)}")
+
+        var_name = find_main_variable(ds)
+        da = ds[var_name]
+        print(f"      Using variable: {var_name}")
+        print(f"      Original units: {da.attrs.get('units', 'UNKNOWN')}")
+
+        rr = convert_precip_to_daily_mm(da)
+        rr = rr.sel(
+            time=(rr["time.year"] >= start_year) & (rr["time.year"] <= end_year)
+        )
+
+        if rr.sizes.get("time", 0) == 0:
+            raise ValueError(
+                f"No time steps found in period {start_year}-{end_year} for file {nc_path}"
+            )
+
+        print(f"      Units after conversion: {rr.attrs.get('units', 'UNKNOWN')}")
+
+        r20_annual = (rr >= r20_threshold).groupby("time.year").sum(dim="time")
+        r20_annual.name = "R20mm"
+        r20_annual.attrs["long_name"] = (
+            f"Annual count of days with precipitation >= {r20_threshold} mm"
+        )
+        r20_annual.attrs["units"] = "days/year"
+
+        rr_5day = rr.rolling(time=5, min_periods=5).sum()
+        rx5day_annual = rr_5day.groupby("time.year").max(dim="time")
+        rx5day_annual.name = "Rx5day"
+        rx5day_annual.attrs["long_name"] = (
+            "Annual maximum consecutive 5-day precipitation"
+        )
+        rx5day_annual.attrs["units"] = "mm"
+
+        cdd_annual = compute_cdd_annual(rr, dry_threshold=dry_threshold)
+
+        return {
+            "R20mm": r20_annual.load(),
+            "Rx5day": rx5day_annual.load(),
+            "CDD": cdd_annual.load(),
+        }
+    finally:
+        ds.close()
+
+
+def sort_and_remove_duplicate_years(da: xr.DataArray) -> xr.DataArray:
+    """Sort along 'year' and keep the first occurrence of duplicate years."""
+    da = da.sortby("year")
+    values = da["year"].values
+    _, unique_idx = np.unique(values, return_index=True)
+    unique_idx = np.sort(unique_idx)
+    return da.isel(year=unique_idx)
+
+
+def combine_dataarrays(dataarrays: list[xr.DataArray]) -> xr.DataArray:
+    """Concatenate annual DataArrays across periods and deduplicate years."""
+    combined = xr.concat(
+        dataarrays,
+        dim="year",
+        coords="minimal",
+        compat="override",
+        join="outer",
+    )
+    return sort_and_remove_duplicate_years(combined)
+
+
+def spatial_mean_over_non_year_dims(da: xr.DataArray) -> xr.DataArray:
+    """Compute spatial mean over all dimensions except 'year'."""
+    dims_to_mean = [d for d in da.dims if d != "year"]
+    if dims_to_mean:
+        return da.mean(dim=dims_to_mean, skipna=True)
+    return da
+
+
+def period_for_year(year: int, periods: list[dict]) -> str:
+    """Return period label (e.g., HIST, P1, P2) for a given year."""
+    for p in periods:
+        if p["start"] <= int(year) <= p["end"]:
+            return p["period"]
+    return "unknown"
+
+
+def annual_points_to_dataframe(da: xr.DataArray, periods: list[dict]) -> pd.DataFrame:
+    """Convert an annual spatial DataArray into a Year x (Period + point_i) DataFrame."""
+    if "year" not in da.dims:
+        raise ValueError("DataArray does not have a 'year' dimension.")
+
+    spatial_dims = [d for d in da.dims if d != "year"]
+    if not spatial_dims:
+        df = da.to_pandas().to_frame(name=da.name if da.name else "value")
+    else:
+        da2 = da.stack(point=spatial_dims)
+        df = da2.to_pandas()
+        df.columns = [f"point_{i}" for i in range(len(df.columns))]
+
+    df.index.name = "Year"
+    period_values = [period_for_year(y, periods) for y in df.index.values]
+    df.insert(0, "Period", period_values)
+    return df
+
+
+def save_netcdf_compressed(ds: xr.Dataset, out_path: Path) -> None:
+    """Save a NetCDF dataset using zlib compression."""
+    encoding = {var: {"zlib": True, "complevel": 4} for var in ds.data_vars}
+    ds.to_netcdf(out_path, encoding=encoding)
+
+
+def build_periods_for_scenario(cfg: dict, scenario_name: str) -> list[dict]:
+    """Build ordered period definitions and CROPPED precipitation file paths for a scenario."""
+    include_historical = bool(cfg.get("include_historical", False))
+    hist_start = int(cfg.get("hist_start_year", cfg["start_year"]))
+    hist_end = int(cfg.get("hist_end_year", cfg["end_year"]))
+    future_periods = cfg.get("future_periods", [])
+
+    periods = []
+    if include_historical:
+        hist_dir = Path(cfg.get("hist_dir", "output_cropped"))
+        periods.append(
+            {
+                "period": "HIST",
+                "start": hist_start,
+                "end": hist_end,
+                "path": hist_dir
+                / f"mean_precipitation_flux_{hist_start}_{hist_end}_CROPPED.nc",
+            }
+        )
+
+    for p in future_periods:
+        start = int(p["start"])
+        end = int(p["end"])
+        periods.append(
+            {
+                "period": p["period"],
+                "start": start,
+                "end": end,
+                "path": Path(f"output_cropped_{scenario_name}/{scenario_name}")
+                / f"mean_precipitation_flux_{start}_{end}_CROPPED.nc",
+            }
+        )
+
+    return periods
+
+
+def run_precip_indices(cfg: dict, scenario_name: str, out_dir: Path) -> None:
+    """Run precipitation indices calculation and export CSV, TXT, and NetCDF outputs."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    require_all_periods = bool(cfg.get("require_all_periods", False))
+    r20_threshold = float(cfg.get("r20_threshold", 20.0))
+    dry_threshold = float(cfg.get("dry_threshold", 1.0))
+
+    periods = build_periods_for_scenario(cfg, scenario_name)
+
+    print("=" * 70)
+    print(f"Scenario: {scenario_name}")
+    print("=" * 70)
+
+    r20_list = []
+    rx5day_list = []
+    cdd_list = []
+    used_periods = []
+
+    for p in periods:
+        period_label = p["period"]
+        nc_path = p["path"]
+        start_year = p["start"]
+        end_year = p["end"]
+
+        print(f"\n   Period: {period_label} ({start_year}-{end_year})")
+        if not nc_path.exists():
+            msg = f"Missing file for {scenario_name} / {period_label} ({start_year}-{end_year}): {nc_path}"
+            if require_all_periods:
+                raise FileNotFoundError(msg)
+            print(f"   {msg}")
+            print("   Skipping period.")
+            continue
+
+        result = compute_indices_for_one_file(
+            nc_path=nc_path,
+            start_year=start_year,
+            end_year=end_year,
+            r20_threshold=r20_threshold,
+            dry_threshold=dry_threshold,
+        )
+        r20_list.append(result["R20mm"])
+        rx5day_list.append(result["Rx5day"])
+        cdd_list.append(result["CDD"])
+        used_periods.append(p)
+
+    if not used_periods:
+        raise ValueError(f"No periods processed for scenario {scenario_name}.")
+
+    r20_all = combine_dataarrays(r20_list)
+    rx5day_all = combine_dataarrays(rx5day_list)
+    cdd_all = combine_dataarrays(cdd_list)
+
+    r20_ts = spatial_mean_over_non_year_dims(r20_all)
+    rx5day_ts = spatial_mean_over_non_year_dims(rx5day_all)
+    cdd_ts = spatial_mean_over_non_year_dims(cdd_all)
+
+    years = r20_ts["year"].values
+    if not np.array_equal(years, rx5day_ts["year"].values):
+        raise ValueError("Rx5day years do not match R20mm years.")
+    if not np.array_equal(years, cdd_ts["year"].values):
+        raise ValueError("CDD years do not match R20mm years.")
+
+    period_col = [period_for_year(y, used_periods) for y in years]
+
+    df_all = pd.DataFrame(
+        {
+            "Year": years,
+            "Period": period_col,
+            "Rx5day": rx5day_ts.values,
+            "R20mm": r20_ts.values,
+            "CDD": cdd_ts.values,
+        }
+    )
+
+    out_all_csv = out_dir / "annual_precip_indices_spatial_mean.csv"
+    out_all_txt = out_dir / "annual_precip_indices_spatial_mean.txt"
+    df_all.to_csv(out_all_csv, index=False)
+    df_all.to_csv(out_all_txt, sep="\t", index=False)
+
+    for index_name, series_ts, da_all in [
+        ("Rx5day", rx5day_ts, rx5day_all),
+        ("R20mm", r20_ts, r20_all),
+        ("CDD", cdd_ts, cdd_all),
+    ]:
+        df_single = df_all[["Year", "Period", index_name]]
+        df_single.to_csv(out_dir / f"{index_name}_annual_spatial_mean.csv", index=False)
+        df_single.to_csv(
+            out_dir / f"{index_name}_annual_spatial_mean.txt", sep="\t", index=False
+        )
+
+        df_points = annual_points_to_dataframe(da_all, used_periods)
+        df_points.to_csv(out_dir / f"{index_name}_annual_by_point.csv")
+        df_points.to_csv(out_dir / f"{index_name}_annual_by_point.txt", sep="\t")
+
+    out_ds = xr.Dataset(
+        {
+            "Rx5day": rx5day_all,
+            "R20mm": r20_all,
+            "CDD": cdd_all,
+        }
+    )
+    out_ds.attrs["scenario"] = scenario_name
+    out_ds.attrs["periods"] = ", ".join(
+        [f"{p['period']} ({p['start']}-{p['end']})" for p in used_periods]
+    )
+    out_ds.attrs["description"] = (
+        "Annual precipitation indices computed from original time-step precipitation files. "
+        f"R20mm: annual count of days with precipitation >= {r20_threshold} mm. "
+        "Rx5day: annual maximum consecutive 5-day precipitation. "
+        f"CDD: annual maximum consecutive dry days with RR < {dry_threshold} mm."
+    )
+
+    out_nc = out_dir / "annual_precip_indices_by_gridpoint.nc"
+    save_netcdf_compressed(out_ds, out_nc)
+    out_ds.close()
+
+    print("\nDiagnostics")
+    print("Years:", int(years[0]), "->", int(years[-1]), "| count:", len(years))
+    print(
+        "Periods used:",
+        ", ".join([f"{p['period']} ({p['start']}-{p['end']})" for p in used_periods]),
+    )
+    print(
+        "Rx5day min/max:",
+        float(np.nanmin(rx5day_ts.values)),
+        float(np.nanmax(rx5day_ts.values)),
+    )
+    print(
+        "R20mm min/max:",
+        float(np.nanmin(r20_ts.values)),
+        float(np.nanmax(r20_ts.values)),
+    )
+    print(
+        "CDD min/max:", float(np.nanmin(cdd_ts.values)), float(np.nanmax(cdd_ts.values))
+    )
+    print("Outputs saved under:", out_dir.resolve())
+
+
+if __name__ == "__main__":
+    cfg = snakemake.config
+    scenario_name = snakemake.wildcards.scenario
+    out_dir = Path(snakemake.output.annual_nc).parent
+    run_precip_indices(cfg=cfg, scenario_name=scenario_name, out_dir=out_dir)

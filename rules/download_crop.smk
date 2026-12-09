@@ -52,6 +52,32 @@ def _tx_indices_inputs_for_scenario(scenario: str) -> list:
 
     return paths
 
+def get_wsdi_inputs(wildcards):
+    scenario = wildcards.scenario
+    tx_prefix = config.get("tx_filename", "maximum_2m_temperature_in_the_last_24_hours")
+    scenario_cfg = config.get("scenarios", {}).get(scenario, {})
+    scenario_out_dir = scenario_cfg.get("out_dir", f"output_cropped_{scenario}")
+
+    inputs = []
+    if config.get("include_historical", False):
+        hist_dir = config.get("hist_dir", "output_cropped")
+        hist_start = int(config.get("hist_start_year", config["start_year"]))
+        hist_end = int(config.get("hist_end_year", config["end_year"]))
+        inputs.append(f"{hist_dir}/{tx_prefix}_{hist_start}_{hist_end}_CROPPED.nc")
+
+    future_periods = config.get(
+        "future_periods",
+        [{"period": "P1", "start": int(config["start_year"]), "end": int(config["end_year"])}],
+    )
+    for p in future_periods:
+        start = int(p["start"])
+        end = int(p["end"])
+        inputs.append(
+            f"{scenario_out_dir}/{scenario}/{tx_prefix}_{start}_{end}_CROPPED.nc"
+        )
+
+    return inputs
+
 rule download_crop:
     output:
         out_nc = "{out_dir}/{scenario}/{variable}_{year_start}_{year_end}_CROPPED.nc"
@@ -183,3 +209,108 @@ rule calc_tx_indices:
         out_root="output_final_merged",
     script:
         "../scripts/calc_tx_indices.py"
+
+rule compare_temp_indices_scenarios:
+    input:
+        rcp45_csv="output_final_merged/rcp_4.5/tx_indices/annual_temp_indices_spatial_mean.csv",
+        rcp85_csv="output_final_merged/rcp_8.5/tx_indices/annual_temp_indices_spatial_mean.csv",
+    params:
+        out_dir="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars",
+        scenarios=config.get("selected_scenarios", ["rcp_4.5", "rcp_8.5"]),
+        colors=config.get("scenario_colors", {"rcp_4.5": "blue", "rcp_8.5": "red"}),
+        indices=config.get("temp_indices", ["SU", "HD", "TR"]),
+    output:
+        combined_csv="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_HD_TR_two_scenarios_all.csv",
+        combined_txt="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_HD_TR_two_scenarios_all.txt",
+        su_png="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_two_scenarios.png",
+        hd_png="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/HD_two_scenarios.png",
+        tr_png="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/TR_two_scenarios.png",
+        su_txt="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_two_scenarios.txt",
+        hd_txt="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/HD_two_scenarios.txt",
+        tr_txt="output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/TR_two_scenarios.txt",
+    script:
+        "../scripts/compare_temp_indices_scenarios.py"
+
+rule calc_precip_indices:
+    input:
+        lambda wc: [
+            f"output_cropped_{wc.scenario}/{wc.scenario}/mean_precipitation_flux_{p['start']}_{p['end']}_CROPPED.nc"
+            for p in config.get("future_periods", [])
+        ]
+    output:
+        combined_csv="output_final_merged/{scenario}/precip_indices/annual_precip_indices_spatial_mean.csv",
+        combined_txt="output_final_merged/{scenario}/precip_indices/annual_precip_indices_spatial_mean.txt",
+        rx5day_csv="output_final_merged/{scenario}/precip_indices/Rx5day_annual_spatial_mean.csv",
+        rx5day_txt="output_final_merged/{scenario}/precip_indices/Rx5day_annual_spatial_mean.txt",
+        r20mm_csv="output_final_merged/{scenario}/precip_indices/R20mm_annual_spatial_mean.csv",
+        r20mm_txt="output_final_merged/{scenario}/precip_indices/R20mm_annual_spatial_mean.txt",
+        cdd_csv="output_final_merged/{scenario}/precip_indices/CDD_annual_spatial_mean.csv",
+        cdd_txt="output_final_merged/{scenario}/precip_indices/CDD_annual_spatial_mean.txt",
+        rx5day_pts_csv="output_final_merged/{scenario}/precip_indices/Rx5day_annual_by_point.csv",
+        rx5day_pts_txt="output_final_merged/{scenario}/precip_indices/Rx5day_annual_by_point.txt",
+        r20mm_pts_csv="output_final_merged/{scenario}/precip_indices/R20mm_annual_by_point.csv",
+        r20mm_pts_txt="output_final_merged/{scenario}/precip_indices/R20mm_annual_by_point.txt",
+        cdd_pts_csv="output_final_merged/{scenario}/precip_indices/CDD_annual_by_point.csv",
+        cdd_pts_txt="output_final_merged/{scenario}/precip_indices/CDD_annual_by_point.txt",
+        annual_nc="output_final_merged/{scenario}/precip_indices/annual_precip_indices_by_gridpoint.nc",
+    script:
+        "../scripts/calc_precip_indices.py"
+
+rule compare_precip_indices_two_scenarios:
+    input:
+        csv_45="output_final_merged/rcp_4.5/precip_indices/annual_precip_indices_spatial_mean.csv",
+        csv_85="output_final_merged/rcp_8.5/precip_indices/annual_precip_indices_spatial_mean.csv",
+    output:
+        all_csv="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/precip_indices_two_scenarios_all.csv",
+        all_txt="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/precip_indices_two_scenarios_all.txt",
+        rx5day_png="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/Rx5day_two_scenarios.png",
+        r20mm_png="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/R20mm_two_scenarios.png",
+        cdd_png="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/CDD_two_scenarios.png",
+        rx5day_txt="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/Rx5day_two_scenarios.txt",
+        r20mm_txt="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/R20mm_two_scenarios.txt",
+        cdd_txt="output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars/CDD_two_scenarios.txt",
+    script:
+        "../scripts/compare_precip_indices_two_scenarios.py"
+
+rule calc_wsdi:
+    input:
+        get_wsdi_inputs
+    output:
+        tx90p_csv="output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.csv",
+        tx90p_txt="output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.txt",
+        tx90p_nc="output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.nc",
+        wsdi_mean_csv="output_final_merged/{scenario}/wsdi_indices/WSDI_annual_spatial_mean.csv",
+        wsdi_mean_txt="output_final_merged/{scenario}/wsdi_indices/WSDI_annual_spatial_mean.txt",
+        wsdi_point_csv="output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_point.csv",
+        wsdi_point_txt="output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_point.txt",
+        wsdi_grid_nc="output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_gridpoint.nc",
+    script:
+        "../scripts/calc_wsdi.py"
+
+COMB_CFG = config["combine_indices"]
+MERGED_DIR = config["merged_out_dir"]
+COMB_DIR = COMB_CFG["out_folder_name"]
+COMB_TXT = COMB_CFG["out_txt_name"]
+COMB_CSV = COMB_CFG["out_csv_name"]
+
+
+rule combine_climate_indices:
+    input:
+        f"{MERGED_DIR}/{{scenario}}/tx_indices/annual_temp_indices_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/tx_indices/SU_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/tx_indices/HD_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/tx_indices/TR_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/precip_indices/annual_precip_indices_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/precip_indices/Rx5day_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/precip_indices/R20mm_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/precip_indices/CDD_annual_spatial_mean.txt",
+        f"{MERGED_DIR}/{{scenario}}/wsdi_indices/WSDI_annual_spatial_mean.txt",
+    output:
+        txt=f"{MERGED_DIR}/{{scenario}}/{COMB_DIR}/{COMB_TXT}",
+        csv=f"{MERGED_DIR}/{{scenario}}/{COMB_DIR}/{COMB_CSV}",
+    params:
+        base_dir=MERGED_DIR,
+        index_folders=COMB_CFG["index_folders"],
+        out_folder_name=COMB_DIR,
+    script:
+        "../scripts/combine_climate_indices.py"

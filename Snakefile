@@ -1,19 +1,20 @@
 import os
 from dotenv import load_dotenv
- 
+
 # Load secrets from the .env file
 load_dotenv()
- 
+
 # Load standard configuration file
 configfile: "config/config.yaml"
- 
+
 # Inject the secrets into the config so scripts can access them uniformly
 config["cds_url"] = os.getenv("CDSAPI_URL")
 config["cds_key"] = os.getenv("CDSAPI_KEY")
- 
+
 # Include modular rule files
 include: "rules/download_crop.smk"
- 
+
+
 # Define the top-level target rule
 def get_all_outputs(wildcards):
     outputs = []
@@ -29,6 +30,12 @@ def get_all_outputs(wildcards):
         if config.get("include_historical", False)
         else end_year
     )
+
+    comb_cfg = config["combine_indices"]
+    merged_dir = config["merged_out_dir"]
+    comb_dir = comb_cfg["out_folder_name"]
+    comb_txt = comb_cfg["out_txt_name"]
+    comb_csv = comb_cfg["out_csv_name"]
 
     for scenario in config["selected_scenarios"]:
         for var in config["cds_variables"]:
@@ -60,6 +67,34 @@ def get_all_outputs(wildcards):
             f"output_final_merged/{scenario}/tx_indices/TR_annual_by_point.csv",
             f"output_final_merged/{scenario}/tx_indices/TR_annual_by_point.txt",
             f"output_final_merged/{scenario}/tx_indices/annual_temp_indices_by_gridpoint.nc",
+            f"output_final_merged/{scenario}/precip_indices/annual_precip_indices_spatial_mean.csv",
+            f"output_final_merged/{scenario}/precip_indices/annual_precip_indices_spatial_mean.txt",
+            f"output_final_merged/{scenario}/precip_indices/Rx5day_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/precip_indices/Rx5day_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/precip_indices/R20mm_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/precip_indices/R20mm_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/precip_indices/CDD_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/precip_indices/CDD_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/precip_indices/Rx5day_annual_by_point.csv",
+            f"output_final_merged/{scenario}/precip_indices/Rx5day_annual_by_point.txt",
+            f"output_final_merged/{scenario}/precip_indices/R20mm_annual_by_point.csv",
+            f"output_final_merged/{scenario}/precip_indices/R20mm_annual_by_point.txt",
+            f"output_final_merged/{scenario}/precip_indices/CDD_annual_by_point.csv",
+            f"output_final_merged/{scenario}/precip_indices/CDD_annual_by_point.txt",
+            f"output_final_merged/{scenario}/precip_indices/annual_precip_indices_by_gridpoint.nc",
+            f"output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.csv",
+            f"output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.txt",
+            f"output_final_merged/{scenario}/wsdi_indices/TX_90th_percentile_by_dayofyear.nc",
+            f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_spatial_mean.csv",
+            f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_spatial_mean.txt",
+            f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_point.csv",
+            f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_point.txt",
+            f"output_final_merged/{scenario}/wsdi_indices/WSDI_annual_by_gridpoint.nc",
+        ])
+
+        outputs.extend([
+            f"{merged_dir}/{scenario}/{comb_dir}/{comb_txt}",
+            f"{merged_dir}/{scenario}/{comb_dir}/{comb_csv}",
         ])
 
     if config.get("selected_scenarios"):
@@ -67,8 +102,33 @@ def get_all_outputs(wildcards):
             "output_final_merged/timeseries_plots_selected_scenarios_bars/all_variables_timeseries_selected_scenarios.txt"
         )
 
+    if len(config.get("selected_scenarios", [])) >= 2:
+        outputs.extend([
+            "output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_HD_TR_two_scenarios_all.csv",
+            "output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_HD_TR_two_scenarios_all.txt",
+            "output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_two_scenarios.png",
+            "output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/HD_two_scenarios.png",
+            "output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/TR_two_scenarios.png",
+            "output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/SU_two_scenarios.txt",
+            "output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/HD_two_scenarios.txt",
+            "output_final_merged/timeseries_plots_SU_HD_TR_two_scenarios_bars/TR_two_scenarios.txt",
+        ])
+
+        precip_bar_dir = "output_final_merged/timeseries_plots_precip_indices_two_scenarios_bars"
+        outputs.extend([
+            f"{precip_bar_dir}/precip_indices_two_scenarios_all.csv",
+            f"{precip_bar_dir}/precip_indices_two_scenarios_all.txt",
+            f"{precip_bar_dir}/Rx5day_two_scenarios.png",
+            f"{precip_bar_dir}/R20mm_two_scenarios.png",
+            f"{precip_bar_dir}/CDD_two_scenarios.png",
+            f"{precip_bar_dir}/Rx5day_two_scenarios.txt",
+            f"{precip_bar_dir}/R20mm_two_scenarios.txt",
+            f"{precip_bar_dir}/CDD_two_scenarios.txt",
+        ])
+
     return outputs
- 
+
+
 rule all:
     input:
         get_all_outputs

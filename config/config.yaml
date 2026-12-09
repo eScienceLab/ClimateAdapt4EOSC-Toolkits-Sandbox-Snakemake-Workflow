@@ -11,6 +11,18 @@ kelvin_to_c: 273.15
 # Regex matching annual NetCDF filenames to extract aggregation type (mean|sum), variable name, and start/end years
 annual_file_regex: "^annual_(mean|sum)_(.+)-(\\d{4})-(\\d{4})(?:_rcp_(?:45|85))?\\.nc$"
 
+# Temperature indices compared across scenarios
+temp_indices:
+  - SU
+  - HD
+  - TR
+
+# Precipitation threshold (mm/day) for R20mm: annual count of days with daily precipitation >= 20.0 mm
+r20_threshold: 20.0
+
+# Precipitation threshold (mm/day) for CDD (Consecutive Dry Days): days with daily precipitation < 1.0 mm
+dry_threshold: 1.0
+
 # Bounding box (lat/lon)
 lat_min: 37.92
 lat_max: 38.05
@@ -21,7 +33,7 @@ lon_max: 23.75
 start_year: 2005
 end_year: 2007
 step: 5
-download_months: ["01", "02"] #, "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
+download_months: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
 
 # Optional historical period settings (for later cells that include historical runs e.g. cell 9 onwards)
 # Keep false if you do not have historical cropped files generated yet (or if require_all_periods is true and they are missing).
@@ -77,3 +89,48 @@ scenarios:
     experiment: "rcp_8_5"
     out_dir: "output_cropped_rcp_8.5"
     work_dir: "_tmp_download_rcp_8.5"
+
+# ============================================================
+# WSDI (Warm Spell Duration Index) parameters
+# ============================================================
+
+# Percentile threshold (0-100) of daily maximum temperature used to define warm days
+wsdi_percentile: 90
+
+# Window size (in days) for the centred moving average smoothing applied to the
+# daily TX percentile threshold across day-of-year (circular padding at year ends)
+wsdi_window: 5
+
+# Minimum number of consecutive days above the TX90p threshold required to count as a warm spell
+wsdi_min_run: 6
+
+# If true, exclude February 29 so all years follow a consistent 365-day calendar
+wsdi_drop_leap_day: true
+
+# ============================================================
+# Combine all climate indices settings (required)
+# ============================================================
+merged_out_dir: "output_final_merged"
+
+combine_indices:
+  index_folders:
+    - "tx_indices"
+    - "temperature_indices"
+    - "tn_indices"
+    - "precip_indices"
+    - "wsdi_indices"
+  out_folder_name: "final_combined_indices"
+  out_txt_name: "all_climate_indices_by_year_period.txt"
+  out_csv_name: "all_climate_indices_by_year_period.csv"
+  skip_keywords:
+    - "by_point"
+    - "by_gridpoint"
+    - "threshold"
+    - "percentile"
+    - "dayofyear"
+    - "all_climate_indices"
+  period_order:
+    HIST: 1
+    P1: 2
+    P2: 3
+    unknown: 99
