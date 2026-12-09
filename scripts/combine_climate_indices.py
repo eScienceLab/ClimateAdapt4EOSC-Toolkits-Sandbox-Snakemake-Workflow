@@ -281,7 +281,12 @@ def combine_for_scenario(
                 indicator_sources[indicator_key] = fp.name
                 print(f"Retained indicator '{indicator_col}' from {fp.name}")
 
-        except Exception as e:
+        except (
+            OSError,
+            pd.errors.EmptyDataError,
+            pd.errors.ParserError,
+            ValueError,
+        ) as e:
             print(f"Error reading {fp.name}: {e}")
 
     if not indicator_frames:
