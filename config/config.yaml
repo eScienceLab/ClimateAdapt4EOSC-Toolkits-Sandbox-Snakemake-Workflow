@@ -134,3 +134,22 @@ combine_indices:
     P1: 2
     P2: 3
     unknown: 99
+
+# ============================================================
+# Heatwave indices parameters (Cell 16)
+# Reuses existing keys: tx_filename, kelvin_to_c, start_year, end_year, selected_scenarios, scenarios
+# ============================================================
+include_heatwave_indices: false
+
+calc_heatwave_indices:
+  rh_filename: "2m_relative_humidity"
+  out_folder_name: "heatwave_output_1_3"
+  tbase_c: 26.0
+  cooling_start: "05-01"
+  cooling_end: "10-31"
+  humidex_engine: "pythermalcomfort" # "pythermalcomfort" or "thermofeel"
+  humidex_model: "masterson"        # "masterson" or "rana" (for pythermalcomfort)
+  annual_agg_humidex: "mean"        # "mean", "max", or "sum"
+  annual_agg_wbgt: "mean"           # "mean", "max", or "sum"
+  apply_cooling_season_to_humidex: false
+  apply_cooling_season_to_wbgt: false
