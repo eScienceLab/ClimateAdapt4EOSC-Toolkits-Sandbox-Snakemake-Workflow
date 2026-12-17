@@ -15,6 +15,15 @@ config["cds_key"] = os.getenv("CDSAPI_KEY")
 include: "rules/download_crop.smk"
 
 
+def _heatwave_period_tags() -> list[str]:
+    hw_cfg = config.get("heatwave_indices", {})
+    if hw_cfg.get("period_tags"):
+        return list(hw_cfg["period_tags"])
+    if config.get("include_historical", False):
+        return [str(hw_cfg.get("hist_tag", "hist"))]
+    return [str(s) for s in config.get("selected_scenarios", ["hist"])]
+
+
 # Define the top-level target rule
 def get_all_outputs(wildcards):
     outputs = []
@@ -125,6 +134,35 @@ def get_all_outputs(wildcards):
             f"{precip_bar_dir}/R20mm_two_scenarios.txt",
             f"{precip_bar_dir}/CDD_two_scenarios.txt",
         ])
+
+    # Cell 16: Heatwave indices (enabled when include_heatwave_indices is True in config)
+    if config.get("include_heatwave_indices", False):
+        hw_root = config.get("heatwave_indices", {}).get(
+            "out_dir", "output_cropped/heatwave_output_1_3"
+        )
+        for tag in _heatwave_period_tags():
+            outputs.extend([
+                f"{hw_root}/annual_heatwave_output_1_3_spatial_mean_{tag}.csv",
+                f"{hw_root}/annual_heatwave_output_1_3_spatial_mean_{tag}.txt",
+                f"{hw_root}/annual_heatwave_output_1_3_spatial_mean_{tag}.nc",
+                f"{hw_root}/annual_heatwave_output_1_3_fields_{tag}.nc",
+                f"{hw_root}/CDD_annual_spatial_mean_{tag}.csv",
+                f"{hw_root}/CDD_annual_spatial_mean_{tag}.txt",
+                f"{hw_root}/CDD_annual_{tag}.nc",
+                f"{hw_root}/CDD_annual_spatial_mean_{tag}.nc",
+                f"{hw_root}/HUMIDEX_annual_spatial_mean_{tag}.csv",
+                f"{hw_root}/HUMIDEX_annual_spatial_mean_{tag}.txt",
+                f"{hw_root}/HUMIDEX_annual_{tag}.nc",
+                f"{hw_root}/HUMIDEX_annual_spatial_mean_{tag}.nc",
+                f"{hw_root}/WBGT_simple_annual_spatial_mean_{tag}.csv",
+                f"{hw_root}/WBGT_simple_annual_spatial_mean_{tag}.txt",
+                f"{hw_root}/CDD_annual_by_point_{tag}.csv",
+                f"{hw_root}/CDD_annual_by_point_{tag}.txt",
+                f"{hw_root}/HUMIDEX_annual_by_point_{tag}.csv",
+                f"{hw_root}/HUMIDEX_annual_by_point_{tag}.txt",
+                f"{hw_root}/WBGT_simple_annual_by_point_{tag}.csv",
+                f"{hw_root}/WBGT_simple_annual_by_point_{tag}.txt",
+            ])
 
     return outputs
 
