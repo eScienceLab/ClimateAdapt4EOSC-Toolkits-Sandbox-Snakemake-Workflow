@@ -314,3 +314,34 @@ rule combine_climate_indices:
         out_folder_name=COMB_DIR,
     script:
         "../scripts/combine_climate_indices.py"
+
+rule calc_heatwave_indices:
+    input:
+        tx=f"output_cropped_{{period_tag}}/{{period_tag}}/{config['tx_filename']}-{config['start_year']}-{config['end_year']}.nc",
+        rh=f"output_cropped_{{period_tag}}/{{period_tag}}/{config.get('calc_heatwave_indices', {}).get('rh_filename', '2m_relative_humidity')}-{config['start_year']}-{config['end_year']}.nc",
+    output:
+        combined_csv="output_cropped/heatwave_output_1_3/annual_heatwave_output_1_3_spatial_mean_{period_tag}.csv",
+        combined_txt="output_cropped/heatwave_output_1_3/annual_heatwave_output_1_3_spatial_mean_{period_tag}.txt",
+        combined_nc="output_cropped/heatwave_output_1_3/annual_heatwave_output_1_3_spatial_mean_{period_tag}.nc",
+        fields_nc="output_cropped/heatwave_output_1_3/annual_heatwave_output_1_3_fields_{period_tag}.nc",
+        cdd_csv="output_cropped/heatwave_output_1_3/CDD_annual_spatial_mean_{period_tag}.csv",
+        cdd_txt="output_cropped/heatwave_output_1_3/CDD_annual_spatial_mean_{period_tag}.txt",
+        cdd_nc="output_cropped/heatwave_output_1_3/CDD_annual_{period_tag}.nc",
+        cdd_mean_nc="output_cropped/heatwave_output_1_3/CDD_annual_spatial_mean_{period_tag}.nc",
+        humidex_csv="output_cropped/heatwave_output_1_3/HUMIDEX_annual_spatial_mean_{period_tag}.csv",
+        humidex_txt="output_cropped/heatwave_output_1_3/HUMIDEX_annual_spatial_mean_{period_tag}.txt",
+        humidex_nc="output_cropped/heatwave_output_1_3/HUMIDEX_annual_{period_tag}.nc",
+        humidex_mean_nc="output_cropped/heatwave_output_1_3/HUMIDEX_annual_spatial_mean_{period_tag}.nc",
+        wbgt_csv="output_cropped/heatwave_output_1_3/WBGT_simple_annual_spatial_mean_{period_tag}.csv",
+        wbgt_txt="output_cropped/heatwave_output_1_3/WBGT_simple_annual_spatial_mean_{period_tag}.txt",
+        cdd_pts_csv="output_cropped/heatwave_output_1_3/CDD_annual_by_point_{period_tag}.csv",
+        cdd_pts_txt="output_cropped/heatwave_output_1_3/CDD_annual_by_point_{period_tag}.txt",
+        humidex_pts_csv="output_cropped/heatwave_output_1_3/HUMIDEX_annual_by_point_{period_tag}.csv",
+        humidex_pts_txt="output_cropped/heatwave_output_1_3/HUMIDEX_annual_by_point_{period_tag}.txt",
+        wbgt_pts_csv="output_cropped/heatwave_output_1_3/WBGT_simple_annual_by_point_{period_tag}.csv",
+        wbgt_pts_txt="output_cropped/heatwave_output_1_3/WBGT_simple_annual_by_point_{period_tag}.txt",
+    params:
+        out_dir=lambda wc, output: str(Path(output.combined_csv).parent),
+        period_tag=lambda wc: wc.period_tag,
+    script:
+        "../scripts/calc_heatwave_indices.py"
