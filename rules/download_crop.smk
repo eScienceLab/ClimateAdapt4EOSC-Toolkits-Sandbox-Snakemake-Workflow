@@ -497,3 +497,64 @@ rule calc_heatwave_timeseries_cdd_humidex_wbgt:
         suffix=r"rcp_\d+",
     script:
         "../scripts/calc_heatwave_timeseries_cdd_humidex_wbgt.py"
+
+rule compare_heatwave_cdd_humidex_wbgt_scenarios:
+    input:
+        csv_45=lambda wc: (
+            f"{config.get('heatwave_timeseries_cdd_humidex_wbgt', {}).get('out_root', config.get('heatwave_periods', {}).get('out_root', 'output_final_merged'))}/"
+            f"{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('scenario_45', 'rcp_4.5')}/"
+            f"{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('input_folder_name', 'timeseries_plots_CDD_HUMIDEX_WBGT')}/"
+            f"{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('input_stem', 'CDD_HUMIDEX_WBGT_timeseries')}_"
+            f"{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('suffix_45', 'rcp_45')}.csv"
+        ),
+        csv_85=lambda wc: (
+            f"{config.get('heatwave_timeseries_cdd_humidex_wbgt', {}).get('out_root', config.get('heatwave_periods', {}).get('out_root', 'output_final_merged'))}/"
+            f"{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('scenario_85', 'rcp_8.5')}/"
+            f"{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('input_folder_name', 'timeseries_plots_CDD_HUMIDEX_WBGT')}/"
+            f"{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('input_stem', 'CDD_HUMIDEX_WBGT_timeseries')}_"
+            f"{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('suffix_85', 'rcp_85')}.csv"
+        ),
+    output:
+        combined_txt=f"{config.get('heatwave_timeseries_cdd_humidex_wbgt', {}).get('out_root', config.get('heatwave_periods', {}).get('out_root', 'output_final_merged'))}/{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('out_folder_name', 'timeseries_plots_CDD_HUMIDEX_WBGT_two_scenarios_bars')}/{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('combined_stem', 'CDD_HUMIDEX_WBGT_two_scenarios_all')}.txt",
+        combined_csv=f"{config.get('heatwave_timeseries_cdd_humidex_wbgt', {}).get('out_root', config.get('heatwave_periods', {}).get('out_root', 'output_final_merged'))}/{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('out_folder_name', 'timeseries_plots_CDD_HUMIDEX_WBGT_two_scenarios_bars')}/{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('combined_stem', 'CDD_HUMIDEX_WBGT_two_scenarios_all')}.csv",
+        cdd_txt=f"{config.get('heatwave_timeseries_cdd_humidex_wbgt', {}).get('out_root', config.get('heatwave_periods', {}).get('out_root', 'output_final_merged'))}/{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('out_folder_name', 'timeseries_plots_CDD_HUMIDEX_WBGT_two_scenarios_bars')}/CDD_two_scenarios.txt",
+        humidex_txt=f"{config.get('heatwave_timeseries_cdd_humidex_wbgt', {}).get('out_root', config.get('heatwave_periods', {}).get('out_root', 'output_final_merged'))}/{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('out_folder_name', 'timeseries_plots_CDD_HUMIDEX_WBGT_two_scenarios_bars')}/HUMIDEX_two_scenarios.txt",
+        wbgt_txt=f"{config.get('heatwave_timeseries_cdd_humidex_wbgt', {}).get('out_root', config.get('heatwave_periods', {}).get('out_root', 'output_final_merged'))}/{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('out_folder_name', 'timeseries_plots_CDD_HUMIDEX_WBGT_two_scenarios_bars')}/WBGT_two_scenarios.txt",
+        cdd_png=f"{config.get('heatwave_timeseries_cdd_humidex_wbgt', {}).get('out_root', config.get('heatwave_periods', {}).get('out_root', 'output_final_merged'))}/{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('out_folder_name', 'timeseries_plots_CDD_HUMIDEX_WBGT_two_scenarios_bars')}/CDD_two_scenarios.png",
+        humidex_png=f"{config.get('heatwave_timeseries_cdd_humidex_wbgt', {}).get('out_root', config.get('heatwave_periods', {}).get('out_root', 'output_final_merged'))}/{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('out_folder_name', 'timeseries_plots_CDD_HUMIDEX_WBGT_two_scenarios_bars')}/HUMIDEX_two_scenarios.png",
+        wbgt_png=f"{config.get('heatwave_timeseries_cdd_humidex_wbgt', {}).get('out_root', config.get('heatwave_periods', {}).get('out_root', 'output_final_merged'))}/{config.get('heatwave_compare_cdd_humidex_wbgt', {}).get('out_folder_name', 'timeseries_plots_CDD_HUMIDEX_WBGT_two_scenarios_bars')}/WBGT_two_scenarios.png",
+    params:
+        out_dir=lambda wc, output: str(Path(output.combined_csv).parent),
+        combined_stem=config.get("heatwave_compare_cdd_humidex_wbgt", {}).get("combined_stem", "CDD_HUMIDEX_WBGT_two_scenarios_all"),
+        indices=config.get("heatwave_compare_cdd_humidex_wbgt", {}).get("indices", ["CDD", "HUMIDEX", "WBGT"]),
+        label_45=config.get("heatwave_compare_cdd_humidex_wbgt", {}).get("label_45", "Historical + RCP 4.5"),
+        label_85=config.get("heatwave_compare_cdd_humidex_wbgt", {}).get("label_85", "Historical + RCP 8.5"),
+        color_45=config.get("heatwave_compare_cdd_humidex_wbgt", {}).get("color_45", "blue"),
+        color_85=config.get("heatwave_compare_cdd_humidex_wbgt", {}).get("color_85", "red"),
+        barmode=config.get("heatwave_compare_cdd_humidex_wbgt", {}).get("barmode", "group"),
+        save_png=bool(config.get("heatwave_compare_cdd_humidex_wbgt", {}).get("save_png", True)),
+        plot_width=int(config.get("heatwave_compare_cdd_humidex_wbgt", {}).get("plot_width", 1100)),
+        plot_height=int(config.get("heatwave_compare_cdd_humidex_wbgt", {}).get("plot_height", 500)),
+        plot_scale=float(config.get("heatwave_compare_cdd_humidex_wbgt", {}).get("plot_scale", 2.0)),
+        source_annotation=config.get("heatwave_compare_cdd_humidex_wbgt", {}).get(
+            "source_annotation", "Source: annual spatial mean from converted NetCDFs"
+        ),
+    shell:
+        r"""
+        python3 {workflow.basedir}/scripts/compare_heatwave_cdd_humidex_wbgt_scenarios.py \
+            --in-csv-45 "{input.csv_45}" \
+            --in-csv-85 "{input.csv_85}" \
+            --out-dir "{params.out_dir}" \
+            --combined-stem "{params.combined_stem}" \
+            --indices {params.indices} \
+            --label-45 "{params.label_45}" \
+            --label-85 "{params.label_85}" \
+            --color-45 "{params.color_45}" \
+            --color-85 "{params.color_85}" \
+            --barmode "{params.barmode}" \
+            $( [ "{params.save_png}" = "True" ] && echo "--save-png" || echo "--no-save-png" ) \
+            --plot-width {params.plot_width} \
+            --plot-height {params.plot_height} \
+            --plot-scale {params.plot_scale} \
+            --source-annotation "{params.source_annotation}"
+        """

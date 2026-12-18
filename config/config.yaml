@@ -216,3 +216,17 @@ heatwave_timeseries_cdd_humidex_wbgt:
     WBGT:
       filename_stem: "WBGT_simple_annual_fields"
       possible_vars: ["WBGT", "WBGT_simple", "wbgt"] # Simplified wet-bulb globe temperature
+
+# ============================================================
+# Two-scenario comparison for CDD, HUMIDEX, and WBGT (Cell 20)
+# ============================================================
+include_heatwave_compare_cdd_humidex_wbgt: true # Enables Cell 20 comparison targets in `rule all`
+
+# Only Cell-20-specific settings; paths, suffixes, colors, and indices inherit from Cell 19 / global config.
+heatwave_compare_cdd_humidex_wbgt:
+  out_folder_name: "timeseries_plots_CDD_HUMIDEX_WBGT_two_scenarios_bars"
+  combined_stem: "CDD_HUMIDEX_WBGT_two_scenarios_all"
+  label_45: "Historical + RCP 4.5"
+  label_85: "Historical + RCP 8.5"
+  barmode: "group"
+  save_png: true
