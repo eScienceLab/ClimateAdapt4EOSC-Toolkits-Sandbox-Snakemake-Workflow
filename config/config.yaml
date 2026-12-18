@@ -11,6 +11,18 @@ kelvin_to_c: 273.15
 # Regex matching annual NetCDF filenames to extract aggregation type (mean|sum), variable name, and start/end years
 annual_file_regex: "^annual_(mean|sum)_(.+)-(\\d{4})-(\\d{4})(?:_rcp_(?:45|85))?\\.nc$"
 
+# Temperature indices compared across scenarios
+temp_indices:
+  - SU
+  - HD
+  - TR
+
+# Precipitation threshold (mm/day) for R20mm: annual count of days with daily precipitation >= 20.0 mm
+r20_threshold: 20.0
+
+# Precipitation threshold (mm/day) for CDD (Consecutive Dry Days): days with daily precipitation < 1.0 mm
+dry_threshold: 1.0
+
 # Bounding box (lat/lon)
 lat_min: 37.92
 lat_max: 38.05
@@ -21,7 +33,7 @@ lon_max: 23.75
 start_year: 2005
 end_year: 2007
 step: 5
-download_months: ["01", "02"] #, "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
+download_months: ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
 
 # Optional historical period settings (for later cells that include historical runs e.g. cell 9 onwards)
 # Keep false if you do not have historical cropped files generated yet (or if require_all_periods is true and they are missing).
@@ -77,3 +89,144 @@ scenarios:
     experiment: "rcp_8_5"
     out_dir: "output_cropped_rcp_8.5"
     work_dir: "_tmp_download_rcp_8.5"
+
+# ============================================================
+# WSDI (Warm Spell Duration Index) parameters
+# ============================================================
+
+# Percentile threshold (0-100) of daily maximum temperature used to define warm days
+wsdi_percentile: 90
+
+# Window size (in days) for the centred moving average smoothing applied to the
+# daily TX percentile threshold across day-of-year (circular padding at year ends)
+wsdi_window: 5
+
+# Minimum number of consecutive days above the TX90p threshold required to count as a warm spell
+wsdi_min_run: 6
+
+# If true, exclude February 29 so all years follow a consistent 365-day calendar
+wsdi_drop_leap_day: true
+
+# ============================================================
+# Combine all climate indices settings (required)
+# ============================================================
+# Root folder for merged scenario outputs, plots, and combined index tables. Set to your desired output path (e.g., "output_final_merged").
+merged_out_dir: "output_final_merged"
+
+# Configuration for merging annual climate index outputs across subfolders. Set each key to match your repo's folder/file naming conventions.
+combine_indices:
+  index_folders:                     # Subfolders under each scenario dir to scan. Set to the exact index subfolder names your rules produce.
+    - "tx_indices"                   # Extreme max-temperature index folder. Set to your TX output folder name (or remove if unused).
+    - "temperature_indices"          # General temperature index folder. Set to your folder name (or remove if unused).
+    - "tn_indices"                   # Minimum-temperature index folder. Set to your TN output folder name (or remove if unused).
+    - "precip_indices"               # Precipitation index folder. Set to your precipitation output folder name.
+    - "wsdi_indices"                 # Warm Spell Duration Index folder. Set to your WSDI output folder name.
+  out_folder_name: "final_combined_indices"              # Subfolder for merged tables. Set to the directory name you want under each scenario.
+  out_txt_name: "all_climate_indices_by_year_period.txt" # Merged text report filename. Set to a .txt filename (no path separators).
+  out_csv_name: "all_climate_indices_by_year_period.csv" # Merged CSV table filename. Set to a .csv filename (no path separators).
+  skip_keywords:                     # Filename substrings to ignore when merging. Set to patterns that should be excluded from combined tables.
+    - "by_point"                     # Skips point-level tables. Keep or set to your point-table suffix.
+    - "by_gridpoint"                 # Skips gridded NetCDF/table files. Keep or set to your gridpoint suffix.
+    - "threshold"                    # Skips threshold files. Keep or set to your threshold filename token.
+    - "percentile"                   # Skips percentile files. Keep or set to your percentile filename token.
+    - "dayofyear"                    # Skips day-of-year series. Keep or set to your DOY filename token.
+    - "all_climate_indices"            # Prevents re-reading merged outputs. Keep set to your out_csv_name/out_txt_name prefix.
+  period_order:                      # Sort ranks for periods in combined outputs. Set each label to an integer (lower = earlier).
+    HIST: 1                          # Historical baseline rank. Set to an integer (typically 1).
+    P1: 2                            # Near-future period rank. Set to an integer (typically 2).
+    P2: 3                            # Far-future period rank. Set to an integer (typically 3).
+    unknown: 99                      # Fallback rank for unmapped periods. Set to a high integer so unmapped labels sort last.
+
+# ============================================================
+# Multi-period heatwave indices parameters (Cell 17)
+# ============================================================
+include_heatwave_periods: true       # Enables Cell 17 targets in `rule all`. Set to true to run multi-period heatwave indices, false to skip.
+
+heatwave_periods:
+  hist_dir: "output_cropped_rcp_4.5/rcp_4.5" # Fallback/shared historical dir. Set to a shared HIST folder (only used when use_hist_dir: true).
+  out_root: "output_final_merged"    # Root output dir for heatwave results. Set to match merged_out_dir (or a separate root).
+  out_folder_name: "heatwave_output_1_3" # Output subfolder per scenario. Set to the folder name where CSV/TXT/NC files should be written.
+  require_all_periods: false         # Missing-slice policy. Set to true for production runs; set to false only for partial smoke tests.
+  tbase_c: 26.0                      # CDD_cooling base threshold (°C). Set to your cooling degree-day baseline temperature.
+  cooling_start: "05-01"             # Cooling-season start date (MM-DD). Set to the first month-day of your warm/cooling season.
+  cooling_end: "10-31"               # Cooling-season end date (MM-DD). Set to the last month-day of your warm/cooling season.
+  humidex_engine: "pythermalcomfort" # Humidex backend. Set to "pythermalcomfort" or "thermofeel".
+  humidex_model: "masterson"         # Humidex formula (for pythermalcomfort). Set to "masterson" or "rana".
+  annual_agg_humidex: "mean"         # Annual Humidex reducer. Set to "mean", "max", or "sum".
+  annual_agg_wbgt: "mean"            # Annual WBGT reducer. Set to "mean", "max", or "sum".
+  apply_cooling_season_to_humidex: false # Humidex season mask. Set to true to restrict to cooling_start..cooling_end, false for full year.
+  apply_cooling_season_to_wbgt: false    # WBGT season mask. Set to true to restrict to cooling_start..cooling_end, false for full year.
+  scenarios:                         # Scenario definitions. Set each key to a scenario name with its own crop_dir and periods list.
+    rcp_4.5:
+      crop_dir: "output_cropped_rcp_4.5/rcp_4.5" # Scenario input folder. Set to the directory containing cropped RCP 4.5 NetCDF files.
+      periods:
+        - period: "HIST"             # Period tag in outputs. Set to "HIST", "P1", "P2", or your custom period label.
+          start: 2005                # Slice start year (YYYY). Set to 1980 for production HIST (2005 for this smoke test).
+          end: 2007                  # Slice end year (YYYY). Set to 2004 for production HIST (2007 for this smoke test).
+          use_hist_dir: false        # Input source switch. Set to false to read crop_dir; set to true only if hist_dir holds this scenario's data.
+    rcp_8.5:
+      crop_dir: "output_cropped_rcp_8.5/rcp_8.5" # Scenario input folder. Set to the directory containing cropped RCP 8.5 NetCDF files.
+      periods:
+        - period: "HIST"             # Period tag in outputs. Set to "HIST", "P1", "P2", or your custom period label.
+          start: 2005                # Slice start year (YYYY). Set to 1980 for production HIST (2005 for this smoke test).
+          end: 2007                  # Slice end year (YYYY). Set to 2004 for production HIST (2007 for this smoke test).
+          use_hist_dir: false        # Input source switch. Set to false to read crop_dir; set to true only if hist_dir holds this scenario's data.
+
+include_heatwave_latlon: true # Enables Cell 18 *_latlon_*.nc outputs in `rule all`
+
+# cell 19
+
+# Master toggle for Cell 19: computes annual spatial-mean time series (CSV/TXT)
+# and optional plots (PNG) for CDD, HUMIDEX, and WBGT from lat/lon NetCDF fields.
+include_heatwave_timeseries_cdd_humidex_wbgt: true
+
+# Configuration for scripts/calc_heatwave_timeseries_cdd_humidex_wbgt.py and
+# rule calc_heatwave_timeseries_cdd_humidex_wbgt in rules/download_crop.smk.
+heatwave_timeseries_cdd_humidex_wbgt:
+  # Directories & output naming
+  # Note: out_root is inherited from heatwave_periods.out_root unless overridden.
+  target_subdir: "heatwave_output_1_3"                 # Subdirectory under <out_root>/<scenario>/ holding input *_latlon_*.nc files
+  out_folder_name: "timeseries_plots_CDD_HUMIDEX_WBGT" # Output subfolder under <out_root>/<scenario>/ for tables and plots
+  combined_stem: "CDD_HUMIDEX_WBGT_timeseries"         # Base name for merged multi-index <stem>_<suffix>.{csv,txt} outputs
+
+  # Aggregation & plotting
+  plot_kind: "bar"          # Chart style for per-index figures: "bar" or "line"
+  use_area_weights: false   # true = latitude-weighted mean via cos(lat); false = unweighted spatial mean
+  save_png: true            # false = skip PNG outputs (useful in headless envs without kaleido/chromium)
+  plot_width: 1100          # Exported figure width in pixels
+  plot_height: 500          # Exported figure height in pixels
+  plot_scale: 2             # DPI/export scale factor (2 ≈ 2x crispness for reports/slides)
+  source_annotation: "Source: annual spatial mean from converted NetCDFs"  # Footer/caption text rendered on plots
+
+  # Optional per-scenario filename suffix overrides.
+  # Falls back to built-in mapping (rcp_4.5 -> rcp_45, rcp_8.5 -> rcp_85), then sanitization.
+  scenario_suffixes:
+    rcp_4.5: "rcp_45"
+    rcp_8.5: "rcp_85"
+
+  # Input NetCDF filename stems (prior to _latlon_<suffix>.nc) and ordered variable-name
+  # fallbacks used when inspecting each dataset.
+  files:
+    CDD:
+      filename_stem: "CDD_cooling_annual_fields"
+      possible_vars: ["CDD", "CDD_cooling"]          # Cooling degree days
+    HUMIDEX:
+      filename_stem: "HUMIDEX_annual_fields"
+      possible_vars: ["HUMIDEX", "Humidex", "humidex"] # Humidity index (case variants)
+    WBGT:
+      filename_stem: "WBGT_simple_annual_fields"
+      possible_vars: ["WBGT", "WBGT_simple", "wbgt"] # Simplified wet-bulb globe temperature
+
+# ============================================================
+# Two-scenario comparison for CDD, HUMIDEX, and WBGT (Cell 20)
+# ============================================================
+include_heatwave_compare_cdd_humidex_wbgt: true # Enables Cell 20 comparison targets in `rule all`
+
+# Only Cell-20-specific settings; paths, suffixes, colors, and indices inherit from Cell 19 / global config.
+heatwave_compare_cdd_humidex_wbgt:
+  out_folder_name: "timeseries_plots_CDD_HUMIDEX_WBGT_two_scenarios_bars"
+  combined_stem: "CDD_HUMIDEX_WBGT_two_scenarios_all"
+  label_45: "Historical + RCP 4.5"
+  label_85: "Historical + RCP 8.5"
+  barmode: "group"
+  save_png: true
