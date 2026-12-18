@@ -345,3 +345,52 @@ rule calc_heatwave_indices:
         period_tag=lambda wc: wc.period_tag,
     script:
         "../scripts/calc_heatwave_indices.py"
+
+def _heatwave_period_inputs(wildcards):
+    hw = config.get("heatwave_periods", {})
+    hist_dir = hw.get("hist_dir", "output_cropped")
+    scen_cfg = hw.get("scenarios", {}).get(wildcards.scenario, {})
+    crop_dir = scen_cfg.get("crop_dir", f"output_cropped_{wildcards.scenario}")
+    tx_prefix = config.get("tx_filename", "maximum_2m_temperature_in_the_last_24_hours")
+    rh_prefix = config.get("rh_filename", "2m_relative_humidity")
+
+    files = []
+    for p in scen_cfg.get("periods", []):
+        base = hist_dir if p.get("use_hist_dir", False) else crop_dir
+        start, end = p["start"], p["end"]
+        files.append(f"{base}/{tx_prefix}-{start}-{end}.nc")
+        files.append(f"{base}/{rh_prefix}-{start}-{end}.nc")
+    return files
+
+
+rule calc_heatwave_indices_periods:
+    input:
+        _heatwave_period_inputs,
+    output:
+        combined_csv="output_final_merged/{scenario}/heatwave_output_1_3/annual_heatwave_output_1_3_spatial_mean.csv",
+        combined_txt="output_final_merged/{scenario}/heatwave_output_1_3/annual_heatwave_output_1_3_spatial_mean.txt",
+        cdd_csv="output_final_merged/{scenario}/heatwave_output_1_3/CDD_cooling_annual_spatial_mean.csv",
+        cdd_txt="output_final_merged/{scenario}/heatwave_output_1_3/CDD_cooling_annual_spatial_mean.txt",
+        humidex_csv="output_final_merged/{scenario}/heatwave_output_1_3/HUMIDEX_annual_spatial_mean.csv",
+        humidex_txt="output_final_merged/{scenario}/heatwave_output_1_3/HUMIDEX_annual_spatial_mean.txt",
+        wbgt_csv="output_final_merged/{scenario}/heatwave_output_1_3/WBGT_simple_annual_spatial_mean.csv",
+        wbgt_txt="output_final_merged/{scenario}/heatwave_output_1_3/WBGT_simple_annual_spatial_mean.txt",
+        fields_nc="output_final_merged/{scenario}/heatwave_output_1_3/annual_heatwave_output_1_3_fields.nc",
+        cdd_fields_nc="output_final_merged/{scenario}/heatwave_output_1_3/CDD_cooling_annual_fields.nc",
+        humidex_fields_nc="output_final_merged/{scenario}/heatwave_output_1_3/HUMIDEX_annual_fields.nc",
+        wbgt_fields_nc="output_final_merged/{scenario}/heatwave_output_1_3/WBGT_simple_annual_fields.nc",
+        spatial_mean_nc="output_final_merged/{scenario}/heatwave_output_1_3/annual_heatwave_output_1_3_spatial_mean.nc",
+        cdd_mean_nc="output_final_merged/{scenario}/heatwave_output_1_3/CDD_cooling_annual_spatial_mean.nc",
+        humidex_mean_nc="output_final_merged/{scenario}/heatwave_output_1_3/HUMIDEX_annual_spatial_mean.nc",
+        wbgt_mean_nc="output_final_merged/{scenario}/heatwave_output_1_3/WBGT_simple_annual_spatial_mean.nc",
+        cdd_pts_csv="output_final_merged/{scenario}/heatwave_output_1_3/CDD_cooling_annual_by_point.csv",
+        cdd_pts_txt="output_final_merged/{scenario}/heatwave_output_1_3/CDD_cooling_annual_by_point.txt",
+        humidex_pts_csv="output_final_merged/{scenario}/heatwave_output_1_3/HUMIDEX_annual_by_point.csv",
+        humidex_pts_txt="output_final_merged/{scenario}/heatwave_output_1_3/HUMIDEX_annual_by_point.txt",
+        wbgt_pts_csv="output_final_merged/{scenario}/heatwave_output_1_3/WBGT_simple_annual_by_point.csv",
+        wbgt_pts_txt="output_final_merged/{scenario}/heatwave_output_1_3/WBGT_simple_annual_by_point.txt",
+    params:
+        scenario=lambda wc: wc.scenario,
+        out_dir=lambda wc, output: str(Path(output.combined_csv).parent),
+    script:
+        "../scripts/calc_heatwave_indices_periods.py"

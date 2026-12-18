@@ -110,46 +110,64 @@ wsdi_drop_leap_day: true
 # ============================================================
 # Combine all climate indices settings (required)
 # ============================================================
+# Root folder for merged scenario outputs, plots, and combined index tables. Set to your desired output path (e.g., "output_final_merged").
 merged_out_dir: "output_final_merged"
 
+# Configuration for merging annual climate index outputs across subfolders. Set each key to match your repo's folder/file naming conventions.
 combine_indices:
-  index_folders:
-    - "tx_indices"
-    - "temperature_indices"
-    - "tn_indices"
-    - "precip_indices"
-    - "wsdi_indices"
-  out_folder_name: "final_combined_indices"
-  out_txt_name: "all_climate_indices_by_year_period.txt"
-  out_csv_name: "all_climate_indices_by_year_period.csv"
-  skip_keywords:
-    - "by_point"
-    - "by_gridpoint"
-    - "threshold"
-    - "percentile"
-    - "dayofyear"
-    - "all_climate_indices"
-  period_order:
-    HIST: 1
-    P1: 2
-    P2: 3
-    unknown: 99
+  index_folders:                     # Subfolders under each scenario dir to scan. Set to the exact index subfolder names your rules produce.
+    - "tx_indices"                   # Extreme max-temperature index folder. Set to your TX output folder name (or remove if unused).
+    - "temperature_indices"          # General temperature index folder. Set to your folder name (or remove if unused).
+    - "tn_indices"                   # Minimum-temperature index folder. Set to your TN output folder name (or remove if unused).
+    - "precip_indices"               # Precipitation index folder. Set to your precipitation output folder name.
+    - "wsdi_indices"                 # Warm Spell Duration Index folder. Set to your WSDI output folder name.
+  out_folder_name: "final_combined_indices"              # Subfolder for merged tables. Set to the directory name you want under each scenario.
+  out_txt_name: "all_climate_indices_by_year_period.txt" # Merged text report filename. Set to a .txt filename (no path separators).
+  out_csv_name: "all_climate_indices_by_year_period.csv" # Merged CSV table filename. Set to a .csv filename (no path separators).
+  skip_keywords:                     # Filename substrings to ignore when merging. Set to patterns that should be excluded from combined tables.
+    - "by_point"                     # Skips point-level tables. Keep or set to your point-table suffix.
+    - "by_gridpoint"                 # Skips gridded NetCDF/table files. Keep or set to your gridpoint suffix.
+    - "threshold"                    # Skips threshold files. Keep or set to your threshold filename token.
+    - "percentile"                   # Skips percentile files. Keep or set to your percentile filename token.
+    - "dayofyear"                    # Skips day-of-year series. Keep or set to your DOY filename token.
+    - "all_climate_indices"            # Prevents re-reading merged outputs. Keep set to your out_csv_name/out_txt_name prefix.
+  period_order:                      # Sort ranks for periods in combined outputs. Set each label to an integer (lower = earlier).
+    HIST: 1                          # Historical baseline rank. Set to an integer (typically 1).
+    P1: 2                            # Near-future period rank. Set to an integer (typically 2).
+    P2: 3                            # Far-future period rank. Set to an integer (typically 3).
+    unknown: 99                      # Fallback rank for unmapped periods. Set to a high integer so unmapped labels sort last.
 
 # ============================================================
-# Heatwave indices parameters (Cell 16)
-# Reuses existing keys: tx_filename, kelvin_to_c, start_year, end_year, selected_scenarios, scenarios
+# Multi-period heatwave indices parameters (Cell 17)
 # ============================================================
-include_heatwave_indices: false
+include_heatwave_periods: true       # Enables Cell 17 targets in `rule all`. Set to true to run multi-period heatwave indices, false to skip.
 
-calc_heatwave_indices:
-  rh_filename: "2m_relative_humidity"
-  out_folder_name: "heatwave_output_1_3"
-  tbase_c: 26.0
-  cooling_start: "05-01"
-  cooling_end: "10-31"
-  humidex_engine: "pythermalcomfort" # "pythermalcomfort" or "thermofeel"
-  humidex_model: "masterson"        # "masterson" or "rana" (for pythermalcomfort)
-  annual_agg_humidex: "mean"        # "mean", "max", or "sum"
-  annual_agg_wbgt: "mean"           # "mean", "max", or "sum"
-  apply_cooling_season_to_humidex: false
-  apply_cooling_season_to_wbgt: false
+heatwave_periods:
+  hist_dir: "output_cropped_rcp_4.5/rcp_4.5" # Fallback/shared historical dir. Set to a shared HIST folder (only used when use_hist_dir: true).
+  out_root: "output_final_merged"    # Root output dir for heatwave results. Set to match merged_out_dir (or a separate root).
+  out_folder_name: "heatwave_output_1_3" # Output subfolder per scenario. Set to the folder name where CSV/TXT/NC files should be written.
+  require_all_periods: false         # Missing-slice policy. Set to true for production runs; set to false only for partial smoke tests.
+  tbase_c: 26.0                      # CDD_cooling base threshold (°C). Set to your cooling degree-day baseline temperature.
+  cooling_start: "05-01"             # Cooling-season start date (MM-DD). Set to the first month-day of your warm/cooling season.
+  cooling_end: "10-31"               # Cooling-season end date (MM-DD). Set to the last month-day of your warm/cooling season.
+  humidex_engine: "pythermalcomfort" # Humidex backend. Set to "pythermalcomfort" or "thermofeel".
+  humidex_model: "masterson"         # Humidex formula (for pythermalcomfort). Set to "masterson" or "rana".
+  annual_agg_humidex: "mean"         # Annual Humidex reducer. Set to "mean", "max", or "sum".
+  annual_agg_wbgt: "mean"            # Annual WBGT reducer. Set to "mean", "max", or "sum".
+  apply_cooling_season_to_humidex: false # Humidex season mask. Set to true to restrict to cooling_start..cooling_end, false for full year.
+  apply_cooling_season_to_wbgt: false    # WBGT season mask. Set to true to restrict to cooling_start..cooling_end, false for full year.
+  scenarios:                         # Scenario definitions. Set each key to a scenario name with its own crop_dir and periods list.
+    rcp_4.5:
+      crop_dir: "output_cropped_rcp_4.5/rcp_4.5" # Scenario input folder. Set to the directory containing cropped RCP 4.5 NetCDF files.
+      periods:
+        - period: "HIST"             # Period tag in outputs. Set to "HIST", "P1", "P2", or your custom period label.
+          start: 2005                # Slice start year (YYYY). Set to 1980 for production HIST (2005 for this smoke test).
+          end: 2007                  # Slice end year (YYYY). Set to 2004 for production HIST (2007 for this smoke test).
+          use_hist_dir: false        # Input source switch. Set to false to read crop_dir; set to true only if hist_dir holds this scenario's data.
+    rcp_8.5:
+      crop_dir: "output_cropped_rcp_8.5/rcp_8.5" # Scenario input folder. Set to the directory containing cropped RCP 8.5 NetCDF files.
+      periods:
+        - period: "HIST"             # Period tag in outputs. Set to "HIST", "P1", "P2", or your custom period label.
+          start: 2005                # Slice start year (YYYY). Set to 1980 for production HIST (2005 for this smoke test).
+          end: 2007                  # Slice end year (YYYY). Set to 2004 for production HIST (2007 for this smoke test).
+          use_hist_dir: false        # Input source switch. Set to false to read crop_dir; set to true only if hist_dir holds this scenario's data.

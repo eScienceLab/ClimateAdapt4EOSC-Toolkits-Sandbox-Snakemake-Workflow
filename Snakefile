@@ -23,6 +23,12 @@ def _heatwave_period_tags() -> list[str]:
         return [str(hw_cfg.get("hist_tag", "hist"))]
     return [str(s) for s in config.get("selected_scenarios", ["hist"])]
 
+def _heatwave_period_scenarios() -> list[str]:
+    hw_periods_cfg = config.get("heatwave_periods", {})
+    scenarios_map = hw_periods_cfg.get("scenarios", {})
+    if isinstance(scenarios_map, dict) and scenarios_map:
+        return [str(s) for s in scenarios_map.keys()]
+    return [str(s) for s in config.get("selected_scenarios", [])]
 
 # Define the top-level target rule
 def get_all_outputs(wildcards):
@@ -162,6 +168,38 @@ def get_all_outputs(wildcards):
                 f"{hw_root}/HUMIDEX_annual_by_point_{tag}.txt",
                 f"{hw_root}/WBGT_simple_annual_by_point_{tag}.csv",
                 f"{hw_root}/WBGT_simple_annual_by_point_{tag}.txt",
+            ])
+
+    # Cell 17: Multi-period heatwave indices (enabled when include_heatwave_periods is True in config)
+    if config.get("include_heatwave_periods", False):
+        out_root = config.get("heatwave_periods", {}).get(
+            "out_root", "output_final_merged"
+        )
+        for scenario in _heatwave_period_scenarios():
+            hw_dir = f"{out_root}/{scenario}/heatwave_output_1_3"
+            outputs.extend([
+                f"{hw_dir}/annual_heatwave_output_1_3_spatial_mean.csv",
+                f"{hw_dir}/annual_heatwave_output_1_3_spatial_mean.txt",
+                f"{hw_dir}/CDD_cooling_annual_spatial_mean.csv",
+                f"{hw_dir}/CDD_cooling_annual_spatial_mean.txt",
+                f"{hw_dir}/HUMIDEX_annual_spatial_mean.csv",
+                f"{hw_dir}/HUMIDEX_annual_spatial_mean.txt",
+                f"{hw_dir}/WBGT_simple_annual_spatial_mean.csv",
+                f"{hw_dir}/WBGT_simple_annual_spatial_mean.txt",
+                f"{hw_dir}/annual_heatwave_output_1_3_fields.nc",
+                f"{hw_dir}/CDD_cooling_annual_fields.nc",
+                f"{hw_dir}/HUMIDEX_annual_fields.nc",
+                f"{hw_dir}/WBGT_simple_annual_fields.nc",
+                f"{hw_dir}/annual_heatwave_output_1_3_spatial_mean.nc",
+                f"{hw_dir}/CDD_cooling_annual_spatial_mean.nc",
+                f"{hw_dir}/HUMIDEX_annual_spatial_mean.nc",
+                f"{hw_dir}/WBGT_simple_annual_spatial_mean.nc",
+                f"{hw_dir}/CDD_cooling_annual_by_point.csv",
+                f"{hw_dir}/CDD_cooling_annual_by_point.txt",
+                f"{hw_dir}/HUMIDEX_annual_by_point.csv",
+                f"{hw_dir}/HUMIDEX_annual_by_point.txt",
+                f"{hw_dir}/WBGT_simple_annual_by_point.csv",
+                f"{hw_dir}/WBGT_simple_annual_by_point.txt",
             ])
 
     return outputs
