@@ -202,8 +202,30 @@ def get_all_outputs(wildcards):
                 f"{hw_dir}/WBGT_simple_annual_by_point.txt",
             ])
 
+    # Cell 18: Standard time/lat/lon heatwave field NetCDFs (enabled when include_heatwave_latlon is True)
+    if config.get("include_heatwave_latlon", False):
+        hw_cfg = config.get("heatwave_periods", {})
+        out_root = hw_cfg.get("out_root", "output_final_merged")
+        out_folder = hw_cfg.get("out_folder_name", "heatwave_output_1_3")
+        field_stems = [
+            "annual_heatwave_output_1_3_fields",
+            "CDD_cooling_annual_fields",
+            "HUMIDEX_annual_fields",
+            "WBGT_simple_annual_fields",
+        ]
+        for scenario in _heatwave_period_scenarios():
+            suffix = _heatwave_latlon_suffix(scenario)
+            hw_dir = f"{out_root}/{scenario}/{out_folder}"
+            for stem in field_stems:
+                outputs.append(f"{hw_dir}/{stem}_latlon_{suffix}.nc")
+
     return outputs
 
+def _heatwave_latlon_suffix(scenario: str) -> str:
+    return {
+        "rcp_4.5": "rcp_45",
+        "rcp_8.5": "rcp_85",
+    }.get(scenario, scenario.replace(".", "").replace("-", "_"))
 
 rule all:
     input:

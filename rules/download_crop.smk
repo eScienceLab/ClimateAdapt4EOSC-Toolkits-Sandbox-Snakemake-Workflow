@@ -394,3 +394,37 @@ rule calc_heatwave_indices_periods:
         out_dir=lambda wc, output: str(Path(output.combined_csv).parent),
     script:
         "../scripts/calc_heatwave_indices_periods.py"
+
+HEATWAVE_FIELD_STEMS = [
+    "annual_heatwave_output_1_3_fields",
+    "CDD_cooling_annual_fields",
+    "HUMIDEX_annual_fields",
+    "WBGT_simple_annual_fields",
+]
+
+def _latlon_suffix(scenario: str) -> str:
+    return {"rcp_4.5": "rcp_45", "rcp_8.5": "rcp_85"}.get(
+        scenario, scenario.replace(".", "").replace("-", "_")
+    )
+
+def _latlon_suffix_wc(wildcards) -> str:
+    return _latlon_suffix(wildcards.scenario)
+
+rule convert_heatwave_fields_latlon:
+    input:
+        expand(
+            "output_final_merged/{{scenario}}/heatwave_output_1_3/{stem}.nc",
+            stem=HEATWAVE_FIELD_STEMS,
+        ),
+    params:
+        expected_suffix=_latlon_suffix_wc,
+    output:
+        expand(
+            "output_final_merged/{{scenario}}/heatwave_output_1_3/{stem}_latlon_{{suffix}}.nc",
+            stem=HEATWAVE_FIELD_STEMS,
+        ),
+    wildcard_constraints:
+        scenario=r"rcp_\d+\.\d+",
+        suffix=r"rcp_\d+",
+    script:
+        "../scripts/convert_heatwave_fields_latlon.py"

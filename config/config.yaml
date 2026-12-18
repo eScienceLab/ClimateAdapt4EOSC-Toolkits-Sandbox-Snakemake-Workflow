@@ -171,3 +171,5 @@ heatwave_periods:
           start: 2005                # Slice start year (YYYY). Set to 1980 for production HIST (2005 for this smoke test).
           end: 2007                  # Slice end year (YYYY). Set to 2004 for production HIST (2007 for this smoke test).
           use_hist_dir: false        # Input source switch. Set to false to read crop_dir; set to true only if hist_dir holds this scenario's data.
+
+include_heatwave_latlon: true # Enables Cell 18 *_latlon_*.nc outputs in `rule all`
