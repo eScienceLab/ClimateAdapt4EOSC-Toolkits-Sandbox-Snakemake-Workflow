@@ -173,3 +173,46 @@ heatwave_periods:
           use_hist_dir: false        # Input source switch. Set to false to read crop_dir; set to true only if hist_dir holds this scenario's data.
 
 include_heatwave_latlon: true # Enables Cell 18 *_latlon_*.nc outputs in `rule all`
+
+# cell 19
+
+# Master toggle for Cell 19: computes annual spatial-mean time series (CSV/TXT)
+# and optional plots (PNG) for CDD, HUMIDEX, and WBGT from lat/lon NetCDF fields.
+include_heatwave_timeseries_cdd_humidex_wbgt: true
+
+# Configuration for scripts/calc_heatwave_timeseries_cdd_humidex_wbgt.py and
+# rule calc_heatwave_timeseries_cdd_humidex_wbgt in rules/download_crop.smk.
+heatwave_timeseries_cdd_humidex_wbgt:
+  # Directories & output naming
+  # Note: out_root is inherited from heatwave_periods.out_root unless overridden.
+  target_subdir: "heatwave_output_1_3"                 # Subdirectory under <out_root>/<scenario>/ holding input *_latlon_*.nc files
+  out_folder_name: "timeseries_plots_CDD_HUMIDEX_WBGT" # Output subfolder under <out_root>/<scenario>/ for tables and plots
+  combined_stem: "CDD_HUMIDEX_WBGT_timeseries"         # Base name for merged multi-index <stem>_<suffix>.{csv,txt} outputs
+
+  # Aggregation & plotting
+  plot_kind: "bar"          # Chart style for per-index figures: "bar" or "line"
+  use_area_weights: false   # true = latitude-weighted mean via cos(lat); false = unweighted spatial mean
+  save_png: true            # false = skip PNG outputs (useful in headless envs without kaleido/chromium)
+  plot_width: 1100          # Exported figure width in pixels
+  plot_height: 500          # Exported figure height in pixels
+  plot_scale: 2             # DPI/export scale factor (2 ≈ 2x crispness for reports/slides)
+  source_annotation: "Source: annual spatial mean from converted NetCDFs"  # Footer/caption text rendered on plots
+
+  # Optional per-scenario filename suffix overrides.
+  # Falls back to built-in mapping (rcp_4.5 -> rcp_45, rcp_8.5 -> rcp_85), then sanitization.
+  scenario_suffixes:
+    rcp_4.5: "rcp_45"
+    rcp_8.5: "rcp_85"
+
+  # Input NetCDF filename stems (prior to _latlon_<suffix>.nc) and ordered variable-name
+  # fallbacks used when inspecting each dataset.
+  files:
+    CDD:
+      filename_stem: "CDD_cooling_annual_fields"
+      possible_vars: ["CDD", "CDD_cooling"]          # Cooling degree days
+    HUMIDEX:
+      filename_stem: "HUMIDEX_annual_fields"
+      possible_vars: ["HUMIDEX", "Humidex", "humidex"] # Humidity index (case variants)
+    WBGT:
+      filename_stem: "WBGT_simple_annual_fields"
+      possible_vars: ["WBGT", "WBGT_simple", "wbgt"] # Simplified wet-bulb globe temperature

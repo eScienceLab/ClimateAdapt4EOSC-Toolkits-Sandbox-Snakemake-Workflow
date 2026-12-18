@@ -219,6 +219,41 @@ def get_all_outputs(wildcards):
             for stem in field_stems:
                 outputs.append(f"{hw_dir}/{stem}_latlon_{suffix}.nc")
 
+    # Cell 19: Annual spatial-mean time series for CDD, HUMIDEX, WBGT
+    if config.get("include_heatwave_timeseries_cdd_humidex_wbgt", False):
+        hw_cfg = config.get("heatwave_periods", {})
+        ts_cfg = config.get("heatwave_timeseries_cdd_humidex_wbgt", {})
+
+        out_root = ts_cfg.get("out_root", hw_cfg.get("out_root", "output_final_merged"))
+        out_folder = ts_cfg.get("out_folder_name", "timeseries_plots_CDD_HUMIDEX_WBGT")
+        combined_stem = ts_cfg.get("combined_stem", "CDD_HUMIDEX_WBGT_timeseries")
+        save_png = bool(ts_cfg.get("save_png", True))
+        suffix_overrides = ts_cfg.get("scenario_suffixes", {})
+        files_cfg = ts_cfg.get(
+            "files",
+            {
+                "CDD": {},
+                "HUMIDEX": {},
+                "WBGT": {},
+            },
+        )
+
+        for scenario in _heatwave_period_scenarios():
+            if isinstance(suffix_overrides, dict) and scenario in suffix_overrides:
+                suffix = str(suffix_overrides[scenario])
+            else:
+                suffix = _heatwave_latlon_suffix(scenario)
+
+            ts_dir = f"{out_root}/{scenario}/{out_folder}"
+            outputs.extend([
+                f"{ts_dir}/{combined_stem}_{suffix}.txt",
+                f"{ts_dir}/{combined_stem}_{suffix}.csv",
+            ])
+            for idx in files_cfg.keys():
+                outputs.append(f"{ts_dir}/{idx}_timeseries_{suffix}.txt")
+                if save_png:
+                    outputs.append(f"{ts_dir}/{idx}_timeseries_{suffix}.png")
+
     return outputs
 
 def _heatwave_latlon_suffix(scenario: str) -> str:
@@ -226,6 +261,7 @@ def _heatwave_latlon_suffix(scenario: str) -> str:
         "rcp_4.5": "rcp_45",
         "rcp_8.5": "rcp_85",
     }.get(scenario, scenario.replace(".", "").replace("-", "_"))
+
 
 rule all:
     input:

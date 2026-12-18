@@ -428,3 +428,72 @@ rule convert_heatwave_fields_latlon:
         suffix=r"rcp_\d+",
     script:
         "../scripts/convert_heatwave_fields_latlon.py"
+
+_HW_TS_CFG = config.get("heatwave_timeseries_cdd_humidex_wbgt", {})
+_HW_PERIODS_CFG = config.get("heatwave_periods", {})
+
+_HW_TS_OUT_ROOT = _HW_TS_CFG.get(
+    "out_root", _HW_PERIODS_CFG.get("out_root", "output_final_merged")
+)
+_HW_TS_TARGET_SUBDIR = _HW_TS_CFG.get(
+    "target_subdir", _HW_PERIODS_CFG.get("out_folder_name", "heatwave_output_1_3")
+)
+_HW_TS_OUT_FOLDER = _HW_TS_CFG.get(
+    "out_folder_name", "timeseries_plots_CDD_HUMIDEX_WBGT"
+)
+_HW_TS_COMBINED_STEM = _HW_TS_CFG.get(
+    "combined_stem", "CDD_HUMIDEX_WBGT_timeseries"
+)
+_HW_TS_SAVE_PNG = bool(_HW_TS_CFG.get("save_png", True))
+_HW_TS_SUFFIX_OVERRIDES = _HW_TS_CFG.get("scenario_suffixes", {})
+_HW_TS_FILES_CFG = _HW_TS_CFG.get(
+    "files",
+    {
+        "CDD": {"filename_stem": "CDD_cooling_annual_fields"},
+        "HUMIDEX": {"filename_stem": "HUMIDEX_annual_fields"},
+        "WBGT": {"filename_stem": "WBGT_simple_annual_fields"},
+    },
+)
+
+
+def _hw_ts_suffix(scenario: str) -> str:
+    if isinstance(_HW_TS_SUFFIX_OVERRIDES, dict) and scenario in _HW_TS_SUFFIX_OVERRIDES:
+        return str(_HW_TS_SUFFIX_OVERRIDES[scenario])
+    return _latlon_suffix(scenario)
+
+
+def _hw_ts_inputs(wildcards):
+    suffix = _hw_ts_suffix(wildcards.scenario)
+    return [
+        f"{_HW_TS_OUT_ROOT}/{wildcards.scenario}/{_HW_TS_TARGET_SUBDIR}/{info['filename_stem']}_latlon_{suffix}.nc"
+        for info in _HW_TS_FILES_CFG.values()
+    ]
+
+
+_HW_TS_DIR_TPL = f"{_HW_TS_OUT_ROOT}/{{scenario}}/{_HW_TS_OUT_FOLDER}"
+_HW_TS_OUTPUTS = [
+    f"{_HW_TS_DIR_TPL}/{_HW_TS_COMBINED_STEM}_{{suffix}}.txt",
+    f"{_HW_TS_DIR_TPL}/{_HW_TS_COMBINED_STEM}_{{suffix}}.csv",
+] + [
+    f"{_HW_TS_DIR_TPL}/{idx}_timeseries_{{suffix}}.txt"
+    for idx in _HW_TS_FILES_CFG.keys()
+] + (
+    [
+        f"{_HW_TS_DIR_TPL}/{idx}_timeseries_{{suffix}}.png"
+        for idx in _HW_TS_FILES_CFG.keys()
+    ]
+    if _HW_TS_SAVE_PNG
+    else []
+)
+
+
+rule calc_heatwave_timeseries_cdd_humidex_wbgt:
+    input:
+        _hw_ts_inputs,
+    output:
+        _HW_TS_OUTPUTS,
+    wildcard_constraints:
+        scenario=r"rcp_\d+\.\d+",
+        suffix=r"rcp_\d+",
+    script:
+        "../scripts/calc_heatwave_timeseries_cdd_humidex_wbgt.py"
